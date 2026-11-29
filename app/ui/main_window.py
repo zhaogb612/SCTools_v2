@@ -26,7 +26,8 @@ from app.ui.title_bar import TitleBar
 from app.ui.tools_page import ToolsPage
 
 CATEGORY_ICON = {"系统工具": "system", "磁盘工具": "disk", "硬件检测": "chip",
-                 "系统优化": "spark", "其他工具": "layers", "网络工具": "globe"}
+                 "系统优化": "spark", "其他工具": "layers", "网络工具": "activity"}
+# 注意：网络工具用 activity（波形），网站导航用 globe（地球），两者图标必须区分开
 
 FAV_VIEW_NAME = "我的收藏"
 
@@ -37,6 +38,9 @@ ABOUT_PAGE_NAME = "关于"
 
 APP_ICON = os.path.join(config.ICON_DIR, "..", "app.ico")
 _EDGE = 6  # 边缘拖拽缩放热区宽度
+
+SIDEBAR_W = 192          # 侧边栏展开宽度
+SIDEBAR_W_MINI = 64      # 侧边栏折叠后宽度（只显示图标）
 
 
 class MainWindow(QMainWindow):
@@ -77,13 +81,31 @@ class MainWindow(QMainWindow):
         body.setSpacing(0)
         outer.addLayout(body, 1)
 
-        # 侧边栏
+        # 侧边栏（支持折叠：折叠后仅显示图标）
         side = QFrame()
         side.setObjectName("Sidebar")
-        side.setFixedWidth(192)
+        side.setFixedWidth(SIDEBAR_W)
+        self._sidebar = side
+        self._sidebar_collapsed = bool(self.skin.get("sidebar_collapsed", False))
         side_lay = QVBoxLayout(side)
         side_lay.setContentsMargins(10, 12, 10, 12)
         side_lay.setSpacing(10)
+        self._side_lay = side_lay
+
+        # 折叠按钮：放在搜索框上方右侧，图标随折叠状态切换
+        top_row = QHBoxLayout()
+        top_row.setContentsMargins(0, 0, 0, 0)
+        top_row.setSpacing(6)
+        self.collapse_btn = QPushButton()
+        self.collapse_btn.setObjectName("Ghost")
+        self.collapse_btn.setFixedSize(28, 28)
+        self.collapse_btn.setCursor(Qt.PointingHandCursor)
+        self.collapse_btn.setToolTip("收起侧边栏（只显示图标）")
+        self.collapse_btn.clicked.connect(self.toggle_sidebar)
+        top_row.addStretch()
+        top_row.addWidget(self.collapse_btn)
+        self._side_top_row = top_row
+        side_lay.addLayout(top_row)
 
         self.search = QLineEdit()
         self.search.setObjectName("SearchBox")
@@ -95,6 +117,7 @@ class MainWindow(QMainWindow):
         self.nav_list.setObjectName("NavList")
         self.nav_list.setFrameShape(QListWidget.NoFrame)
         self.nav_list.setSpacing(2)
+        self.nav_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)  # 折叠时避免横向滚动条
         self.nav_list.setMouseTracking(True)  # 侧边项悬浮提示
         self.nav_list.itemEntered.connect(self._on_nav_hover)
         side_lay.addWidget(self.nav_list, 1)
@@ -220,7 +243,7 @@ class MainWindow(QMainWindow):
         return "SCTools2 v" + config.APP_VER
 
     def _on_nav_hover(self, item):
-        name = item.text()
+        name = item.data(Qt.UserRole) or item.text()
         if name == NAV_PAGE_NAME:
             hint = "常用网站与推荐应用下载入口"
         elif name == SET_PAGE_NAME:
@@ -240,16 +263,59 @@ class MainWindow(QMainWindow):
     def _fill_sidebar(self):
         self.nav_list.blockSignals(True)
         self.nav_list.clear()
-        entries = [(CHECK_PAGE_NAME, "info"), (FAV_VIEW_NAME, "star")] + \
+        # 每个入口的图标都要互不相同：配置检测=monitor（显示器）、网站导航=globe（地球）、
+        # 网络工具=activity（波形）、关于=info（信息），避免图标重复
+        entries = [(CHECK_PAGE_NAME, "monitor"), (FAV_VIEW_NAME, "star")] + \
                   [(c, CATEGORY_ICON.get(c, "all")) for c in self.app_manager.categories] + \
                   [(NAV_PAGE_NAME, "globe"), (SET_PAGE_NAME, "settings"), (ABOUT_PAGE_NAME, "info")]
         for name, icon_name in entries:
             item = QListWidgetItem(icons.icon(icon_name, self._palette_data["sidebar_sub"]), name)
+            item.setData(Qt.UserRole, name)   # 名称恒定存 UserRole，折叠清空文本后仍可定位
+            item.setToolTip(name)
             self.nav_list.addItem(item)
         self.nav_list.blockSignals(False)
+        self._apply_sidebar_state()
+
+    # -- 侧边栏折叠 -----------------------------------------------------------
+    def toggle_sidebar(self):
+        self._sidebar_collapsed = not self._sidebar_collapsed
+        self.skin["sidebar_collapsed"] = self._sidebar_collapsed
+        config.save_json("skin.json", self.skin)
+        self._apply_sidebar_state()
+
+    def _apply_sidebar_state(self):
+        """折叠时窄栏只显示图标：隐藏搜索框、清空列表文字、缩窄内边距"""
+        collapsed = getattr(self, "_sidebar_collapsed", False)
+        self._sidebar.setFixedWidth(SIDEBAR_W_MINI if collapsed else SIDEBAR_W)
+        self.search.setVisible(not collapsed)
+        m = 6 if collapsed else 10
+        self._side_lay.setContentsMargins(m, 12, m, 12)
+        accent = self._palette_data.get("sidebar_sub", "#8A93A0")
+        self.collapse_btn.setIcon(icons.icon(
+            "chevron_right" if collapsed else "chevron_left", accent))
+        self.collapse_btn.setToolTip("展开侧边栏" if collapsed else "收起侧边栏（只显示图标）")
+        self.nav_list.blockSignals(True)
+        for row in range(self.nav_list.count()):
+            item = self.nav_list.item(row)
+            full = item.data(Qt.UserRole) or item.text()
+            item.setData(Qt.UserRole, full)
+            item.setText("" if collapsed else full)
+        self.nav_list.blockSignals(False)
+        # 折叠时图标居中（约在收缩后 52px 可用宽度里居中），展开时恢复左对齐
+        self.nav_list.setStyleSheet(
+            "QListWidget#NavList::item {{ padding-left: {}px; }}".format(14 if collapsed else 6))
+
+    def _row_name(self, row):
+        """读取侧栏项名称：优先 UserRole（折叠时 item.text() 为空）"""
+        if row < 0:
+            return ""
+        item = self.nav_list.item(row)
+        if item is None:
+            return ""
+        return item.data(Qt.UserRole) or item.text()
 
     def _on_nav(self, row):
-        name = self.nav_list.item(row).text() if row >= 0 else ""
+        name = self._row_name(row)
         if name == NAV_PAGE_NAME:
             self.stack.setCurrentWidget(self.nav_page)
         elif name == SET_PAGE_NAME:
@@ -302,13 +368,13 @@ class MainWindow(QMainWindow):
         ic_color = self._palette_data["sidebar_sub"]
         for row in range(self.nav_list.count()):
             item = self.nav_list.item(row)
-            name = item.text()
+            name = item.data(Qt.UserRole) or item.text()
             if name == NAV_PAGE_NAME:
                 ic = "globe"
             elif name == SET_PAGE_NAME:
                 ic = "settings"
             elif name == CHECK_PAGE_NAME:
-                ic = "info"
+                ic = "monitor"
             elif name == ABOUT_PAGE_NAME:
                 ic = "info"
             elif name == FAV_VIEW_NAME:

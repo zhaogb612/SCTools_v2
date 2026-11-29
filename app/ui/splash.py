@@ -14,7 +14,17 @@ from PySide6.QtWidgets import QLabel, QApplication, QVBoxLayout, QWidget
 from app.core import config
 
 IMAGE_EXTS = (".gif", ".png", ".jpg", ".jpeg", ".webp", ".bmp")
-MIN_RATIO, MAX_RATIO, DEF_RATIO = 5, 80, 40   # 图片短边占屏幕短边的百分比
+MIN_RATIO, MAX_RATIO, DEF_RATIO = 5, 80, 10   # 图片短边占屏幕短边的百分比（默认 10%）
+
+
+def app_icon_path():
+    """软件图标：启动图默认使用它（随包 resources/app.ico）"""
+    base = config.APP_DIR
+    for p in (os.path.join(base, "resources", "app.ico"),
+              os.path.join(base, "_internal", "resources", "app.ico")):
+        if os.path.isfile(p):
+            return p
+    return None
 
 
 def default_dir():
@@ -49,7 +59,12 @@ def user_images():
 
 
 def resolve_path(skin):
-    """按设置返回本次启动要显示的图路径；关闭返回 None；自定义文件缺失回退随机"""
+    """按设置返回本次启动要显示的图路径。
+
+    - off：不显示启动图
+    - random（默认）：使用软件图标（app.ico）
+    - custom：用户指定的图片，缺失时回退软件图标
+    """
     mode = skin.get("splash_mode", "random")
     if mode == "off":
         return None
@@ -57,8 +72,7 @@ def resolve_path(skin):
         p = skin.get("splash_custom", "")
         if p and os.path.isfile(p):
             return p
-    pool = list_images()
-    return random.choice(pool) if pool else None
+    return app_icon_path()
 
 
 def _img_size(skin, base):

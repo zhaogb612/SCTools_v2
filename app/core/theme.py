@@ -52,7 +52,7 @@ DEFAULT_SKIN = {"scheme": "晴空蓝", "mode": "day", "bg_image": "", "opacity":
                 "custom_brand": "", "custom_bg": "", "custom_themes": [],
                 "titlebar_style": "mac", "show_tool_icons": True,
                 "splash_mode": "random", "splash_custom": "",
-                "splash_ratio": 40, "window_effect": "none",
+                "splash_ratio": 10, "window_effect": "none",
                 "auto_check_update": False}
 
 
@@ -203,18 +203,24 @@ QListWidget#NavList::item {{
 QListWidget#NavList::item:hover {{ background: {sidebar_hover}; color: {sidebar_text}; }}
 QListWidget#NavList::item:selected {{ background: {sidebar_selected_bg}; color: {sidebar_selected_text}; font-weight: bold; }}
 
-/* 网站导航页左侧分类列表：卡片样式，选中项用强调色 */
+/* 网站导航页左侧分类列表：无框纯文字导航；行间细分割线，选中项左侧强调竖条 */
 QListWidget#CatList {{
-    background: transparent; border: none;
-    outline: none; font-size: 13px;
+    background: transparent; border: none; outline: none;
+    font-size: 13px; padding: 2px 8px 2px 0;
 }}
 QListWidget#CatList::item {{
-    height: 34px; padding-left: 10px; margin-bottom: 2px;
-    color: {text}; background: {card}; border: 1px solid {border};
+    height: 40px; padding-left: 14px; margin: 0;
+    color: {text}; background: transparent;
+    border: none; border-left: 3px solid transparent;
+    border-bottom: 1px solid {border};
 }}
-QListWidget#CatList::item:hover {{ color: {accent}; border-color: {accent}; }}
+QListWidget#CatList::item:hover {{
+    color: {accent}; background: {sidebar_hover};
+    border-left: 3px solid {border};
+}}
 QListWidget#CatList::item:selected {{
-    background: {accent}; color: #ffffff; border-color: {accent}; font-weight: bold;
+    color: {accent}; background: {sidebar_hover};
+    border-left: 3px solid {accent}; font-weight: bold;
 }}
 
 QLineEdit#SearchBox {{

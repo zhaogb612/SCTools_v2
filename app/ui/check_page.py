@@ -8,8 +8,9 @@ from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton,
                                QScrollArea, QVBoxLayout, QWidget)
 
-_PS = (
-    "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
+SECTION_H = 260   # 硬件信息 / 应用配置扫描 两个区块的固定最小高度（保持对称）
+
+_PS = (    "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
     "$ErrorActionPreference = 'SilentlyContinue'; "
     "$info = [ordered]@{"
     "os = Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, OSArchitecture; "
@@ -92,9 +93,13 @@ class CheckPage(QWidget):
         self._info_label = QLabel("尚未检测。点击右上角「开始检测」采集本机硬件配置。")
         self._info_label.setWordWrap(True)
         self._info_col.addWidget(self._info_label)
+        # 两个区块高度保持 1:1：硬件信息未检测时只有一行提示，若不限制会被压扁，
+        # 而配置扫描区内容多会撑得很高，两区看起来不对称
+        self._info_frame.setMinimumHeight(SECTION_H)
 
         # 配置文件扫描区（原功能保留）
         self._cfg_frame, self._cfg_col = self._make_section("应用配置扫描")
+        self._cfg_frame.setMinimumHeight(SECTION_H)
         row = QHBoxLayout()
         self.result_label = QLabel("扫描 tools.json 应用路径与 nav.json 导航配置。")
         self.result_label.setWordWrap(True)
@@ -105,6 +110,10 @@ class CheckPage(QWidget):
         cfg_btn.clicked.connect(self._run_check)
         row.addWidget(cfg_btn)
         self._cfg_col.addLayout(row)
+        self._cfg_col.addStretch()
+        # 末尾留白：多余竖向空间交给 stretch，两块区域就稳定保持在固定高度，
+        # 不会因为某一侧内容多少而互相挤压
+        self._col.addStretch()
 
     def _make_section(self, title):
         frame = QFrame()

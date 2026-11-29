@@ -238,13 +238,20 @@ class NavPage(QWidget):
         return [g for g in nm.groups() if nm.by_group(g)]
 
     def rebuild(self):
-        """重建左侧分类列表，并保持当前选中分类（不存在则回退第一个）"""
+        """重建左侧分类列表，并保持当前选中分类（不存在则回退第一个）
+
+        分类列表只显示文字、不显示图标：分组名本身就是最好的标识，
+        加图标反而杂乱，且与会话文字抢视觉重心。
+        """
         groups = self._groups()
         keep = self._current_group
         self.cat_list.blockSignals(True)
         self.cat_list.clear()
         for g in groups:
-            item = QListWidgetItem(icons.icon("globe", self._win.palette_data()["sidebar_sub"]), g)
+            item = QListWidgetItem(g)
+            item.setToolTip(g)
+            n = len(self._win.nav_manager.by_group(g))
+            item.setData(Qt.UserRole, n)
             self.cat_list.addItem(item)
         self.cat_list.blockSignals(False)
         if not groups:

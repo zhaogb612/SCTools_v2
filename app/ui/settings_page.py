@@ -1065,7 +1065,7 @@ class SettingsPage(QWidget):
         sp_row.addWidget(l_sp_size)
         self.sl_splash = QSlider(Qt.Horizontal)
         self.sl_splash.setRange(5, 80)
-        self.sl_splash.setValue(int(skin.get("splash_ratio", 40)))
+        self.sl_splash.setValue(int(skin.get("splash_ratio", 10)))
         self.sl_splash.setFixedWidth(140)
         self.sl_splash.setCursor(Qt.PointingHandCursor)
         self.lbl_sp_ratio = QLabel("{}%".format(self.sl_splash.value()))
@@ -1460,16 +1460,18 @@ class SettingsPage(QWidget):
         (self.btn_sp_random if mode == "random" else
          self.btn_sp_custom if mode == "custom" else self.btn_sp_off).setChecked(True)
         self.sl_splash.blockSignals(True)
-        self.sl_splash.setValue(int(self._win.skin.get("splash_ratio", 40)))
+        self.sl_splash.setValue(int(self._win.skin.get("splash_ratio", 10)))
         self.sl_splash.blockSignals(False)
         self.lbl_sp_ratio.setText("{}%".format(self.sl_splash.value()))
-        from app.ui.splash import list_images, user_images
+        from app.ui.splash import user_images
         custom = self._win.skin.get("splash_custom", "")
         if mode == "custom" and custom:
             self.lbl_splash.setText("当前：" + os.path.basename(custom))
+        elif mode == "off":
+            self.lbl_splash.setText("已关闭启动图")
         else:
-            self.lbl_splash.setText("图池 {} 张（默认 + 自添加 {}）".format(
-                len(list_images()), len(user_images())))
+            self.lbl_splash.setText("使用软件图标（默认）；自添加图 {} 张".format(
+                len(user_images())))
 
     def _on_hotkey_captured(self, combo):
         self._win.skin["hotkey_label"] = combo
