@@ -1152,7 +1152,7 @@ class SettingsPage(QWidget):
         op_row = QHBoxLayout()
         self.slider = QSlider(Qt.Horizontal)
         self.slider.setRange(50, 100)
-        self.slider.setValue(int(skin.get("opacity", 92)))
+        self.slider.setValue(int(skin.get("opacity", 100)))
         self.slider.valueChanged.connect(self._on_opacity)
         self.op_label = QLabel("{}%".format(self.slider.value()))
         self.op_label.setObjectName("Sub")
@@ -1260,7 +1260,7 @@ class SettingsPage(QWidget):
         mode = skin.get("mode", "day")
         (self.btn_day if mode == "day" else self.btn_night).setChecked(True)
         (self.btn_tb_mac if skin.get("titlebar_style", "mac") != "system" else self.btn_tb_sys).setChecked(True)
-        effect = skin.get("window_effect", "none")
+        effect = skin.get("window_effect", "mica")
         (self.btn_we_none if effect == "none" else
          self.btn_we_mica if effect == "mica" else self.btn_we_acrylic).setChecked(True)
         self._sync_bg_widgets()
@@ -1414,7 +1414,7 @@ class SettingsPage(QWidget):
         skin = self._win.skin
         skin["bg_image"] = ""
         skin["blur"] = int(DEFAULT_SKIN.get("blur", 30))
-        skin["opacity"] = int(DEFAULT_SKIN.get("opacity", 92))
+        skin["opacity"] = int(DEFAULT_SKIN.get("opacity", 100))
         skin["window_effect"] = "none"
         self.ed_bg.setText("")
         self.blur_slider.blockSignals(True)
@@ -1422,11 +1422,11 @@ class SettingsPage(QWidget):
         self.blur_slider.blockSignals(False)
         self.blur_label.setText("{}%".format(self.blur_slider.value()))
         self.slider.blockSignals(True)
-        self.slider.setValue(int(DEFAULT_SKIN.get("opacity", 92)))
+        self.slider.setValue(int(DEFAULT_SKIN.get("opacity", 100)))
         self.slider.blockSignals(False)
         self.op_label.setText("{}%".format(self.slider.value()))
-        (self.btn_we_none if skin.get("window_effect", "none") == "none" else
-         self.btn_we_mica if skin.get("window_effect", "none") == "mica" else self.btn_we_acrylic).setChecked(True)
+        (self.btn_we_none if skin.get("window_effect", "mica") == "none" else
+         self.btn_we_mica if skin.get("window_effect", "mica") == "mica" else self.btn_we_acrylic).setChecked(True)
         self._sync_bg_widgets()
         self._win.apply_theme()
 

@@ -48,12 +48,14 @@ SCHEME_DESCS = {
     CUSTOM_SCHEME: "添加主题：自由搭配主题色、字体、背景、侧栏与内容区颜色",
 }
 
-DEFAULT_SKIN = {"scheme": "晴空蓝", "mode": "day", "bg_image": "", "opacity": 92, "blur": 30,
+# 默认皮肤：透明度 100%（完全实心，避免透出桌面显得脏）、Mica 轻霜质感、
+# 标题栏仿 Mac、显示应用图标；这些是与当前界面设计配套的推荐值
+DEFAULT_SKIN = {"scheme": "晴空蓝", "mode": "day", "bg_image": "", "opacity": 100, "blur": 30,
                 "custom_brand": "", "custom_bg": "", "custom_themes": [],
                 "titlebar_style": "mac", "show_tool_icons": True,
                 "splash_mode": "random", "splash_custom": "",
-                "splash_ratio": 10, "window_effect": "none",
-                "auto_check_update": False}
+                "splash_ratio": 10, "window_effect": "mica",
+                "sidebar_collapsed": False, "auto_check_update": False}
 
 
 def on_brand_for(hexc):

@@ -122,7 +122,7 @@ class MainWindow(QMainWindow):
         # 底部：折叠按钮（无背景，仅悬停时淡淡高亮）
         self.collapse_btn = QPushButton()
         self.collapse_btn.setObjectName("CollapseBtn")
-        self.collapse_btn.setFixedSize(26, 26)
+        self.collapse_btn.setFixedSize(34, 34)
         self.collapse_btn.setCursor(Qt.PointingHandCursor)
         self.collapse_btn.setToolTip("收起侧边栏（只显示图标）")
         self.collapse_btn.clicked.connect(self.toggle_sidebar)
@@ -303,7 +303,7 @@ class MainWindow(QMainWindow):
         self._side_lay.setContentsMargins(m, 12, m, 12)
         self.collapse_btn.setIcon(icons.icon(
             "chevron_right" if collapsed else "chevron_left", accent))
-        self.collapse_btn.setIconSize(QSize(15, 15))
+        self.collapse_btn.setIconSize(QSize(18, 18))
         self.collapse_btn.setToolTip("展开侧边栏" if collapsed else "收起侧边栏（只显示图标）")
         self.nav_list.blockSignals(True)
         for row in range(self.nav_list.count()):
@@ -369,7 +369,7 @@ class MainWindow(QMainWindow):
                 custom = {"brand": self.skin.get("custom_brand", ""),
                           "bg": self.skin.get("custom_bg", "")}
         self._palette_data = palette(scheme, self.skin.get("mode", "day"), custom)
-        eff = self.skin.get("window_effect", "none")
+        eff = self.skin.get("window_effect", "mica")
         self._palette_data = self._effect_palette(self._palette_data, eff)
         self._eff = eff
         bg = self.skin.get("bg_image", "")
@@ -487,7 +487,7 @@ class MainWindow(QMainWindow):
         """根据 skin.window_effect 应用窗口背景效果：
         DWM backdrop 尽力而为；Mica/Acrylic 的可见差异由面板色调偏移 +
         paintEvent 模拟层共同保证，任何机器上都肉眼可辨。"""
-        eff = self.skin.get("window_effect", "none")
+        eff = self.skin.get("window_effect", "mica")
         if eff in ("mica", "acrylic"):
             self._set_dwm_backdrop(2 if eff == "acrylic" else 1)
         else:
@@ -536,7 +536,7 @@ class MainWindow(QMainWindow):
         # Mica/Acrylic 的观感：机器不支持 DWM backdrop 时由本方法画模拟层，
         # 使三种状态切换在任何机器上都肉眼可辨。
         opacity = int(self.skin.get("opacity", 92))
-        eff = self._eff if hasattr(self, "_eff") else self.skin.get("window_effect", "none")
+        eff = self._eff if hasattr(self, "_eff") else self.skin.get("window_effect", "mica")
         bg = self._blurred_bg()
         has_bg = bg is not None and not bg.isNull()
         base = QColor(self._palette_data["bg"])
