@@ -17,7 +17,7 @@ from PySide6.QtGui import (QColor, QDesktopServices, QKeySequence, QLinearGradie
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame,
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QProgressBar, QPushButton, QRadioButton, QScrollArea,
-                               QSlider, QTextEdit, QVBoxLayout, QWidget)
+                               QSizePolicy, QSlider, QTextEdit, QVBoxLayout, QWidget)
 
 from app.core import config, updater
 from app.core.hotkey import parse_hotkey
@@ -28,6 +28,44 @@ from app.ui.flow_layout import FlowLayout
 from app.ui import icons
 
 _HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+class ElidedLabel(QLabel):
+    """单行省略标签：文本过长时用 … 截断，并且不会撑宽父容器。
+
+    启动图自定义文件名往往很长（如 xxx_4k_wallpaper_final.png），
+    早期用普通 QLabel 直接把设置页整体撑宽，看起来像"页面被放大/字号不一致"。
+    这里固定只占 1 行宽度、水平方向给 0 的最小尺寸，配合 resizeEvent 重新省略。
+    """
+
+    def __init__(self, text="", parent=None):
+        super().__init__(parent)
+        self._full = text
+        self.setWordWrap(False)
+        self.setTextFormat(Qt.PlainText)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setMinimumWidth(0)
+        self.setText(text)
+
+    def setText(self, text):          # noqa: N802 (Qt 命名)
+        self._full = text or ""
+        self.setToolTip(self._full if self._full else "")
+        self._apply_elide()
+
+    def fullText(self):               # noqa: N802
+        return self._full
+
+    def resizeEvent(self, e):         # noqa: N802
+        super().resizeEvent(e)
+        self._apply_elide()
+
+    def _apply_elide(self):
+        fm = self.fontMetrics()
+        avail = max(0, self.width())
+        if avail <= 0:
+            super().setText(self._full)
+            return
+        super().setText(fm.elidedText(self._full, Qt.ElideMiddle, avail))
 
 # 取色器预设色板（与主题友好的常用色）
 PRESET_COLORS = [
@@ -1000,6 +1038,7 @@ class SettingsPage(QWidget):
         sp_row.setSpacing(8)
         l_sp = QLabel("启动图")
         l_sp.setObjectName("GroupTitle")
+        l_sp.setFixedWidth(64)
         sp_row.addWidget(l_sp)
         self.btn_sp_random = QPushButton("随机")
         self.btn_sp_custom = QPushButton("自定义")
@@ -1008,6 +1047,7 @@ class SettingsPage(QWidget):
             b.setObjectName("Ghost")
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
+            b.setFixedWidth(72)   # 固定宽度：避免被同行长文本挤压导致字号观感不一
         self._sp_group = QButtonGroup(self)
         for b in (self.btn_sp_random, self.btn_sp_custom, self.btn_sp_off):
             self._sp_group.addButton(b)
@@ -1015,11 +1055,10 @@ class SettingsPage(QWidget):
         self.btn_sp_random.clicked.connect(lambda: self.select_splash("random"))
         self.btn_sp_custom.clicked.connect(lambda: self.select_splash("custom"))
         self.btn_sp_off.clicked.connect(lambda: self.select_splash("off"))
-        self.lbl_splash = QLabel("")
-        self.lbl_splash.setObjectName("Sub")
         sp_row.addWidget(self.btn_sp_random)
         sp_row.addWidget(self.btn_sp_custom)
         sp_row.addWidget(self.btn_sp_off)
+        sp_row.addSpacing(12)
         # 尺寸滑条：图片短边占屏幕短边的百分比，实时拖拽调节
         l_sp_size = QLabel("尺寸")
         l_sp_size.setObjectName("GroupTitle")
@@ -1031,11 +1070,11 @@ class SettingsPage(QWidget):
         self.sl_splash.setCursor(Qt.PointingHandCursor)
         self.lbl_sp_ratio = QLabel("{}%".format(self.sl_splash.value()))
         self.lbl_sp_ratio.setObjectName("Sub")
+        self.lbl_sp_ratio.setFixedWidth(38)   # 固定宽度，避免百分比变化引起整行抖动
         self.sl_splash.valueChanged.connect(self._on_splash_ratio)
         sp_row.addWidget(self.sl_splash)
         sp_row.addWidget(self.lbl_sp_ratio)
         sp_row.addStretch()
-        sp_row.addWidget(self.lbl_splash)
         self.btn_sp_add = QPushButton("添加图片")
         self.btn_sp_add.setObjectName("Ghost")
         self.btn_sp_add.setCursor(Qt.PointingHandCursor)
@@ -1048,6 +1087,16 @@ class SettingsPage(QWidget):
         self.btn_sp_manage.clicked.connect(self._manage_splash)
         sp_row.addWidget(self.btn_sp_manage)
         v1.addLayout(sp_row)
+
+        # 当前启动图状态独占一行：自定义文件名可能很长（几十个字符），
+        # 用 ElidedLabel 超长省略，绝不撑宽设置页
+        self.lbl_splash = ElidedLabel("")
+        self.lbl_splash.setObjectName("Sub")
+        self.lbl_splash.setContentsMargins(72, 0, 0, 0)
+        sp_status_row = QHBoxLayout()
+        sp_status_row.setContentsMargins(0, 0, 0, 0)
+        sp_status_row.addWidget(self.lbl_splash, 1)
+        v1.addLayout(sp_status_row)
         self._refresh_splash_row()
         root.addWidget(sec1)
 

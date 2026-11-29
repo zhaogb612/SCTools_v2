@@ -203,6 +203,20 @@ QListWidget#NavList::item {{
 QListWidget#NavList::item:hover {{ background: {sidebar_hover}; color: {sidebar_text}; }}
 QListWidget#NavList::item:selected {{ background: {sidebar_selected_bg}; color: {sidebar_selected_text}; font-weight: bold; }}
 
+/* 网站导航页左侧分类列表：卡片样式，选中项用强调色 */
+QListWidget#CatList {{
+    background: transparent; border: none;
+    outline: none; font-size: 13px;
+}}
+QListWidget#CatList::item {{
+    height: 34px; padding-left: 10px; margin-bottom: 2px;
+    color: {text}; background: {card}; border: 1px solid {border};
+}}
+QListWidget#CatList::item:hover {{ color: {accent}; border-color: {accent}; }}
+QListWidget#CatList::item:selected {{
+    background: {accent}; color: #ffffff; border-color: {accent}; font-weight: bold;
+}}
+
 QLineEdit#SearchBox {{
     background: {panel2}; border: 1px solid {border};
     padding: 6px 10px; color: {text}; font-size: 13px; border-radius: 0;

@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-"""网站导航页面：分类菜单栏切换 + 网址卡片（favicon）+ 悬浮提示 + 添加/编辑/删除（右键）"""
+"""网站导航页面：左侧分类列表 + 右侧整页展示当前分类的全部网址卡片。
+点击左侧分类即切换到该分类的独立页面；右键卡片可编辑/删除。"""
 from PySide6.QtCore import QUrl, Qt
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QComboBox, QFormLayout, QFrame,
-                               QHBoxLayout, QLabel, QLineEdit, QPushButton,
-                               QScrollArea, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QFormLayout, QFrame, QHBoxLayout,
+                               QLabel, QLineEdit, QListWidget,
+                               QListWidgetItem, QPushButton, QScrollArea,
+                               QVBoxLayout, QWidget)
 
 from app.core import favicon
 from app.ui import icons
@@ -13,6 +15,7 @@ from app.ui.flow_layout import FlowLayout
 
 CHIP_W, CHIP_H = 168, 34
 FAV_SIZE = 16
+CAT_W = 148   # 左侧分类列表宽度
 
 
 class NavChip(QFrame):
@@ -133,13 +136,17 @@ class NavDialog(AppDialog):
 
 
 class NavPage(QWidget):
-    """网站导航：全部网址按分组平铺在一个滚动区内，顶部横向快捷跳转栏定位到对应分组"""
+    """网站导航：左侧分类列表，右侧整页展示该分类下的全部网址
+
+    交互：点击左侧分类 → 右侧切换为该分类的独立整页（不再是一页堆叠全部组）
+    """
 
     def __init__(self, parent_window):
         super().__init__()
         self._win = parent_window
-        self._group_hosts = {}      # 分组名 -> 分组容器（用于快速跳转）
-        self._chips = []            # 当前所有卡片（顺序与布局一致）
+        self._chips = []            # 当前页所有卡片
+        self._current_group = ""
+        self._fav_workers = set()
 
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 18, 24, 16)
@@ -148,11 +155,11 @@ class NavPage(QWidget):
         header = QHBoxLayout()
         title_box = QVBoxLayout()
         title_box.setSpacing(2)
-        title = QLabel("网站导航")
-        title.setObjectName("PageTitle")
+        self.title_label = QLabel("网站导航")
+        self.title_label.setObjectName("PageTitle")
         self.count_label = QLabel("")
         self.count_label.setObjectName("Sub")
-        title_box.addWidget(title)
+        title_box.addWidget(self.title_label)
         title_box.addWidget(self.count_label)
         header.addLayout(title_box)
         header.addStretch()
@@ -163,26 +170,34 @@ class NavPage(QWidget):
         header.addWidget(add_btn)
         root.addLayout(header)
 
-        # 分组快速跳转栏（点击滚动到对应分组）；分组少于 2 个时隐藏
-        self._jump_bar = QWidget()
-        self._jump_lay = QHBoxLayout(self._jump_bar)
-        self._jump_lay.setContentsMargins(0, 0, 0, 0)
-        self._jump_lay.setSpacing(8)
-        self._jump_buttons = {}
-        root.addWidget(self._jump_bar)
+        # 主体：左侧分类列表 + 右侧该分类整页
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(14)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
+        self.cat_list = QListWidget()
+        self.cat_list.setObjectName("CatList")
+        self.cat_list.setFrameShape(QListWidget.NoFrame)
+        self.cat_list.setSpacing(2)
+        self.cat_list.setFixedWidth(CAT_W)
+        self.cat_list.setMouseTracking(True)
+        self.cat_list.currentRowChanged.connect(self._on_category)
+        body.addWidget(self.cat_list)
+
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QScrollArea.NoFrame)
         self._host = QWidget()
         self._host_lay = QVBoxLayout(self._host)
         self._host_lay.setContentsMargins(0, 0, 12, 0)
-        self._host_lay.setSpacing(14)
-        scroll.setWidget(self._host)
-        self._scroll = scroll
-        root.addWidget(scroll, 1)
+        self._host_lay.setSpacing(10)
+        self._scroll.setWidget(self._host)
+        body.addWidget(self._scroll, 1)
+        root.addLayout(body, 1)
 
         self.rebuild()
 
+    # -- 对外接口 -------------------------------------------------------------
     def set_hint(self, text):
         self._win.set_hint(text)
 
@@ -197,6 +212,16 @@ class NavPage(QWidget):
         # favicon 为彩色位图无需换色，仅默认 globe 图标随主题着色
         self._walk_chips(lambda chip: chip.set_favicon())
 
+    def stop_workers(self):
+        """退出前停掉全部抓取线程（主窗口 closeEvent 调用）"""
+        if self._fav_workers:
+            for w in list(self._fav_workers):
+                w.stop()
+            for w in list(self._fav_workers):
+                w.wait(6000)
+            self._fav_workers.clear()
+
+    # -- 内部 -----------------------------------------------------------------
     def _walk_chips(self, fn):
         for chip in list(self._chips):
             fn(chip)
@@ -206,96 +231,63 @@ class NavPage(QWidget):
             it = self._host_lay.takeAt(0)
             if it.widget():
                 it.widget().deleteLater()
-        self._group_hosts = {}
         self._chips = []
 
-    def _clear_jump(self):
-        while self._jump_lay.count():
-            it = self._jump_lay.takeAt(0)
-            if it.widget():
-                it.widget().deleteLater()
-        self._jump_buttons = {}
+    def _groups(self):
+        nm = self._win.nav_manager
+        return [g for g in nm.groups() if nm.by_group(g)]
 
     def rebuild(self):
-        nm = self._win.nav_manager
-        groups = [g for g in nm.groups() if nm.by_group(g)]
-        total = sum(len(nm.by_group(g)) for g in groups)
-        self.count_label.setText("共 {} 个分类、{} 个网址（点击打开 · 右键网址卡片编辑/删除）".format(
-            len(groups), total))
-        self._clear_jump()
+        """重建左侧分类列表，并保持当前选中分类（不存在则回退第一个）"""
+        groups = self._groups()
+        keep = self._current_group
+        self.cat_list.blockSignals(True)
+        self.cat_list.clear()
         for g in groups:
-            b = QPushButton(g)
-            b.setObjectName("NavTab")
-            b.setCheckable(True)
-            b.setCursor(Qt.PointingHandCursor)
-            b.clicked.connect(lambda _=False, name=g: self._jump_to(name))
-            self._jump_buttons[g] = b
-            self._jump_lay.addWidget(b)
-        self._jump_lay.addStretch()
-        self._jump_bar.setVisible(len(groups) > 1)
-
-        self._clear_host()
+            item = QListWidgetItem(icons.icon("globe", self._win.palette_data()["sidebar_sub"]), g)
+            self.cat_list.addItem(item)
+        self.cat_list.blockSignals(False)
         if not groups:
-            empty = QLabel("暂无网址，点击右上角「添加网址」开始添加")
-            empty.setObjectName("Sub")
-            empty.setAlignment(Qt.AlignCenter)
-            self._host_lay.addWidget(empty)
+            self.title_label.setText("网站导航")
+            self.count_label.setText("暂无网址，点击右上角「添加网址」开始添加")
+            self._clear_host()
+            self._current_group = ""
             return
+        row = groups.index(keep) if keep in groups else 0
+        self.cat_list.setCurrentRow(row)   # 触发 _on_category
+        self._on_category(row)
 
-        all_items = []
-        for g in groups:
-            items = nm.by_group(g)
-            all_items.extend(items)
-            group_host = QWidget()
-            gh_lay = QVBoxLayout(group_host)
-            gh_lay.setContentsMargins(0, 0, 0, 0)
-            gh_lay.setSpacing(8)
-            gtitle = QLabel("{} · {} 个".format(g, len(items)))
-            gtitle.setObjectName("GroupTitle")
-            gh_lay.addWidget(gtitle)
-            flow_host = QWidget()
-            flow = FlowLayout(flow_host, spacing=8, fill_min=CHIP_W,
-                              stretch_last=True)
-            for item in items:
-                chip = NavChip(self, item)
-                flow.addWidget(chip)
-                self._chips.append(chip)
-            gh_lay.addWidget(flow_host)
-            self._group_hosts[g] = group_host
-            self._host_lay.addWidget(group_host)
+    def _on_category(self, row):
+        groups = self._groups()
+        if row < 0 or row >= len(groups):
+            return
+        name = groups[row]
+        self._current_group = name
+        nm = self._win.nav_manager
+        items = nm.by_group(name)
+        self.title_label.setText(name)
+        self.count_label.setText("共 {} 个网址（点击打开 · 右键卡片编辑/删除）".format(len(items)))
+        self._clear_host()
+        flow_host = QWidget()
+        flow = FlowLayout(flow_host, spacing=8, fill_min=CHIP_W, stretch_last=True)
+        for item in items:
+            chip = NavChip(self, item)
+            flow.addWidget(chip)
+            self._chips.append(chip)
+        self._host_lay.addWidget(flow_host)
         self._host_lay.addStretch()
-        self._fetch_favicons(all_items)
-
-    def _jump_to(self, name):
-        """滚动到指定分组：点击跳转栏按钮后高亮该按钮并定位分组标题"""
-        btns = self._jump_buttons
-        for g, b in btns.items():
-            b.setChecked(g == name)
-        host = self._group_hosts.get(name)
-        if host is None:
-            return
-        # 标题顶部与滚动区顶部对齐（留 4px 呼吸空间）
-        top = host.mapTo(self._host, host.rect().topLeft()).y()
-        self._scroll.verticalScrollBar().setValue(max(0, top - 4))
+        self._scroll.verticalScrollBar().setValue(0)
+        self._fetch_favicons(items)
 
     def _fetch_favicons(self, items):
-        """后台批量抓取当前分组缺缓存的 favicon，完成后刷新对应卡片"""
+        """后台批量抓取当前分类缺缓存的 favicon，完成后刷新对应卡片"""
+        if not items:
+            return
         worker = favicon.FaviconWorker([it["url"] for it in items], self)
         worker.one_done.connect(self._on_favicon)
         worker.finished.connect(lambda: self._fav_workers.discard(worker))
-        if not hasattr(self, "_fav_workers"):
-            self._fav_workers = set()
         self._fav_workers.add(worker)
         worker.start()
-
-    def stop_workers(self):
-        """退出前停掉全部抓取线程（主窗口 closeEvent 调用）"""
-        if getattr(self, "_fav_workers", None):
-            for w in list(self._fav_workers):
-                w.stop()
-            for w in list(self._fav_workers):
-                w.wait(6000)
-            self._fav_workers.clear()
 
     def _on_favicon(self, url):
         self._walk_chips(lambda chip: chip.set_favicon()
@@ -315,6 +307,7 @@ class NavPage(QWidget):
             data = NavDialog.get_data(self, nm.groups(), item)
             if data:
                 nm.update(item["name"], data)
+                self._current_group = data.get("group", self._current_group)
                 self.rebuild()
         elif act == act_del:
             if AppMessageBox.question(self, "删除网址", "确定删除「{}」吗？".format(item["name"])):
@@ -326,4 +319,5 @@ class NavPage(QWidget):
         data = NavDialog.get_data(self, nm.groups())
         if data:
             nm.add(data["name"], data["url"], data["description"], data["group"])
+            self._current_group = data["group"]
             self.rebuild()

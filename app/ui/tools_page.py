@@ -22,8 +22,14 @@ MIME = "application/x-sctools-tool"
 
 
 class RunningWatcher(QThread):
-    """后台定期扫描进程列表（tasklist），回报运行中进程名集合"""
+    """后台定期扫描进程列表（tasklist），回报运行中进程名集合
+
+    轮询周期 2 秒（原 5 秒太慢，用户关闭/启动程序后绿点迟迟不变），
+    并支持 force_refresh 立即唤醒；扫描耗时过长时自动跳过下一轮以免堆积。
+    """
     refreshed = Signal(set)
+
+    INTERVAL_MS = 2000
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -49,8 +55,8 @@ class RunningWatcher(QThread):
             except OSError:
                 pass
             self.refreshed.emit(names)
-            # 5 秒一轮，可被 force_refresh 提前唤醒
-            for _ in range(50):
+            # 按 INTERVAL_MS 轮询，可被 force_refresh 提前唤醒（每 100ms 检查一次）
+            for _ in range(self.INTERVAL_MS // 100):
                 if self._stop or self._force:
                     break
                 self.msleep(100)
@@ -293,13 +299,22 @@ class ToolsPage(QWidget):
     def launch(self, tool):
         try:
             self._win.app_manager.launch(tool)
-            self._watcher.force_refresh()   # 启动后尽快点亮运行状态
+            # 启动后立即扫描一次，再延时补扫一次：程序刚拉起时进程可能还没出现在
+            # tasklist 里，单次刷新会漏掉，导致绿点迟迟不亮
+            self._watcher.force_refresh()
+            QTimer.singleShot(1200, self._watcher.force_refresh)
         except FileNotFoundError:
             AppMessageBox.warning(self, "启动失败",
                                   "程序路径不存在：\n{}\n\n右键卡片可编辑路径。".format(
                                       self._win.app_manager.resolve(tool["path"])))
         except OSError as e:
             AppMessageBox.warning(self, "启动失败", str(e))
+
+    def showEvent(self, e):
+        """页面切回来时立刻刷新一次运行状态，避免显示过期结果"""
+        super().showEvent(e)
+        if not e.spontaneous() and getattr(self, "_watcher", None) is not None:
+            self._watcher.force_refresh()
 
     def show_card_menu(self, tool, global_pos):
         menu = SquareMenu(self)

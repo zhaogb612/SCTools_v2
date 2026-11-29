@@ -210,7 +210,7 @@ class MainWindow(QMainWindow):
     def _default_hint(self):
         w = self.stack.currentWidget()
         if w is self.nav_page:
-            return "网站导航：点击顶部标签快速跳转到对应分组，右键网址卡片可编辑/删除"
+            return "网站导航：点击左侧分类切换到该分类整页，右键网址卡片可编辑/删除"
         if w is self.settings_page:
             return "设置：配色方案、日/夜模式、背景图与透明度"
         if w is self.check_page:

@@ -3,7 +3,7 @@
 from app.core import config
 
 DEFAULT_GROUPS = ["社交媒体", "官方下载", "搜索引擎", "知识社区", "美化资源", "科技资讯",
-                  "常用网站", "常用软件", "游戏工具"]
+                  "常用网站", "常用软件", "游戏工具", "功能工具", "我的世界"]
 
 # 游戏工具分组（自旧「游戏工具」应用分类迁移）
 GAME_NAV = [
@@ -130,16 +130,98 @@ DEFAULT_NAV.extend([
 
 DEFAULT_NAV.extend(GAME_NAV)  # 并入游戏工具分组，缺失项启动时自动补进配置
 
+# v3.4 新增：功能工具（在线工具）、游戏工具补充、官方下载补充、常用网站补充、我的世界社区
+DEFAULT_NAV.extend([
+    # 功能工具（在线工具箱，实测全部可访问）
+    {"name": "TinyPNG 图片压缩", "url": "https://tinypng.com/", "description": "PNG/JPG 无损压缩", "group": "功能工具"},
+    {"name": "Squoosh 图片压缩", "url": "https://squoosh.app/", "description": "Google 开源图片压缩，参数可调", "group": "功能工具"},
+    {"name": "iLovePDF", "url": "https://www.ilovepdf.com/zh-cn", "description": "PDF 合并/拆分/格式转换", "group": "功能工具"},
+    {"name": "PDF24 工具箱", "url": "https://tools.pdf24.org/zh/", "description": "免费 PDF 全套工具（本地处理）", "group": "功能工具"},
+    {"name": "草料二维码", "url": "https://cli.im/", "description": "二维码生成与解码", "group": "功能工具"},
+    {"name": "JSON 在线解析", "url": "https://www.json.cn/", "description": "JSON 格式化与校验", "group": "功能工具"},
+    {"name": "Regex101 正则", "url": "https://regex101.com/", "description": "正则表达式在线调试", "group": "功能工具"},
+    {"name": "站长工具", "url": "https://tool.chinaz.com/", "description": "SEO / 域名 / IP 综合查询", "group": "功能工具"},
+    {"name": "Speedtest 测速", "url": "https://www.speedtest.net/", "description": "国际通用网速测试", "group": "功能工具"},
+    {"name": "IPInfo 查 IP", "url": "https://ipinfo.io/", "description": "IP 归属地与 ASN 查询", "group": "功能工具"},
+    {"name": "VirusTotal 查毒", "url": "https://www.virustotal.com/", "description": "多引擎文件/网址查毒", "group": "功能工具"},
+    {"name": "微步在线云沙箱", "url": "https://s.threatbook.com/", "description": "国产沙箱，可疑样本分析", "group": "功能工具"},
+    {"name": "微信文件传输助手", "url": "https://filehelper.weixin.qq.com/", "description": "手机与电脑互传文件（网页版）", "group": "功能工具"},
+    {"name": "百度翻译", "url": "https://fanyi.baidu.com/", "description": "中英互译", "group": "功能工具"},
+
+    # 官方下载补充
+    {"name": "微软 Windows 11 下载", "url": "https://www.microsoft.com/zh-cn/software-download/windows11", "description": "微软官方 Win11 ISO 下载", "group": "官方下载"},
+    {"name": "Ventoy", "url": "https://www.ventoy.net/cn/", "description": "U 盘多系统启动盘工具官网", "group": "官方下载"},
+    {"name": "WinRAR", "url": "https://www.win-rar.com/", "description": "压缩软件官网", "group": "官方下载"},
+    {"name": "ScreenToGif", "url": "https://www.screentogif.com/", "description": "开源录屏转 GIF，可逐帧编辑", "group": "官方下载"},
+    {"name": "Sysinternals", "url": "https://learn.microsoft.com/sysinternals/", "description": "微软官方系统工具全集", "group": "官方下载"},
+    {"name": "PowerToys", "url": "https://github.com/microsoft/PowerToys", "description": "微软官方效率工具集", "group": "官方下载"},
+    {"name": "NanaZip", "url": "https://github.com/M2Team/NanaZip", "description": "Win11 现代风格压缩工具", "group": "官方下载"},
+    {"name": "QuickLook", "url": "https://github.com/QL-Win/QuickLook", "description": "空格键快速预览文件", "group": "官方下载"},
+    {"name": "TrafficMonitor", "url": "https://github.com/zhongyang219/TrafficMonitor", "description": "任务栏网速 / CPU 监控", "group": "官方下载"},
+
+    # 游戏工具补充
+    {"name": "SteamDB", "url": "https://steamdb.info/", "description": "Steam 游戏价格与数据查询", "group": "游戏工具"},
+    {"name": "PCGamingWiki", "url": "https://www.pcgamingwiki.com/", "description": "PC 游戏问题修复百科", "group": "游戏工具"},
+    {"name": "Nexus Mods", "url": "https://www.nexusmods.com/", "description": "全球最大游戏 MOD 站", "group": "游戏工具"},
+
+    # 常用网站补充
+    {"name": "什么值得买", "url": "https://www.smzdm.com/", "description": "购物比价与优惠信息", "group": "常用网站"},
+    {"name": "央视网", "url": "https://www.cctv.com/", "description": "央视官网，新闻与视频", "group": "常用网站"},
+
+    # 我的世界（MC 社区与资源）
+    {"name": "Minecraft 官网", "url": "https://www.minecraft.net/zh-hans", "description": "我的世界官方正版", "group": "我的世界"},
+    {"name": "MC 百科", "url": "https://www.mcmod.cn/", "description": "国内最大 MC 模组百科", "group": "我的世界"},
+    {"name": "中文 Minecraft Wiki", "url": "https://zh.minecraft.wiki/", "description": "官方 Wiki 中文站，资料最全", "group": "我的世界"},
+    {"name": "苦力怕论坛", "url": "https://klpbbs.com/", "description": "国内活跃 MC 论坛，基岩版资源多", "group": "我的世界"},
+    {"name": "MineBBS", "url": "https://www.minebbs.com/", "description": "老牌 MC 中文论坛，整合包与插件", "group": "我的世界"},
+    {"name": "XyeBBS", "url": "https://www.xyebbs.com/", "description": "新兴 MC 中文论坛", "group": "我的世界"},
+    {"name": "CurseForge", "url": "https://www.curseforge.com/", "description": "全球最大模组平台", "group": "我的世界"},
+    {"name": "Modrinth", "url": "https://modrinth.com/", "description": "开源友好的模组平台，下载快", "group": "我的世界"},
+    {"name": "HMCL 启动器", "url": "https://hmcl.huangyuhui.net/", "description": "常用第三方启动器（Java 版）", "group": "我的世界"},
+    {"name": "PCL2 启动器", "url": "https://afdian.com/a/LTCat", "description": "主流第三方启动器（爱发电发布页）", "group": "我的世界"},
+    {"name": "MC 服务器列表", "url": "https://minecraftservers.org/", "description": "全球服务器列表", "group": "我的世界"},
+
+    # 常用软件（普通人高频，原清单缺失）
+    {"name": "7-Zip", "url": "https://www.7-zip.org/", "description": "免费开源压缩工具", "group": "常用软件"},
+    {"name": "WPS Office", "url": "https://www.wps.cn/", "description": "国产办公套件", "group": "常用软件"},
+    {"name": "钉钉", "url": "https://www.dingtalk.com/", "description": "企业办公与协同", "group": "常用软件"},
+    {"name": "ToDesk 远程", "url": "https://www.todesk.com/", "description": "远程控制桌面", "group": "常用软件"},
+    {"name": "向日葵远程控制", "url": "https://sunlogin.oray.com/", "description": "远程控制与协助", "group": "常用软件"},
+    {"name": "剪映专业版", "url": "https://www.jianying.com/web/professional", "description": "视频剪辑（普通人首选）", "group": "常用软件"},
+    {"name": "网易云音乐", "url": "https://music.163.com/", "description": "在线音乐平台", "group": "常用软件"},
+    {"name": "洋芋田图像工具箱", "url": "https://www.potatofield.cn/imagetoolkit", "description": "批量图片处理工具箱", "group": "常用软件"},
+    {"name": "Folia 音乐播放器", "url": "https://foliaapp.cn/", "description": "全屏沉浸式歌词音乐播放器", "group": "常用软件"},
+    {"name": "zyfun", "url": "https://zy.catni.cn/", "description": "跨平台影音资源播放器", "group": "常用软件"},
+    {"name": "Watt Toolkit", "url": "https://steampp.net/", "description": "原 Steam++，Steam 社区加速", "group": "常用软件"},
+    {"name": "WorkBuddy", "url": "https://www.workbuddy.cn/", "description": "AI Agent 办公助手", "group": "常用软件"},
+    {"name": "TRAE CN", "url": "https://www.trae.cn/", "description": "AI 编程 IDE（国内版）", "group": "常用软件"},
+    {"name": "Cheat Engine", "url": "https://www.cheatengine.org/", "description": "内存修改器（单机游戏调试）", "group": "常用软件"},
+])
+
+# 已下线/不再收录的站点：按 (名称, 分组) 从既有配置中剔除
+REMOVED_NAV = {
+    ("V2EX", "知识社区"),
+    ("差评", "科技资讯"),
+}
+
 
 class NavManager:
     def __init__(self):
         data = config.load_json("nav.json", {"items": DEFAULT_NAV})
         self.items = data.get("items", list(DEFAULT_NAV))
-        # 默认清单更新后一次性合并进已有配置（按 名称+分组 去重，不动用户删除项）
+        self._migrate()
+
+    def _migrate(self):
+        """默认清单更新后合并进已有配置：剔除已下线站点，按 名称+分组 去重补入新增项，
+        不动用户自行删除的其它条目"""
+        before = len(self.items)
+        self.items = [it for it in self.items
+                      if (it.get("name"), it.get("group")) not in REMOVED_NAV]
         existing = {(it.get("name"), it.get("group")) for it in self.items}
         missing = [d for d in DEFAULT_NAV if (d["name"], d.get("group")) not in existing]
         if missing:
             self.items.extend(missing)
+        if len(self.items) != before or missing:
             self.save()
 
     def save(self):
@@ -149,11 +231,7 @@ class NavManager:
         """重新读取配置文件（配置导入后调用）"""
         data = config.load_json("nav.json", {"items": DEFAULT_NAV})
         self.items = data.get("items", list(DEFAULT_NAV))
-        existing = {(it.get("name"), it.get("group")) for it in self.items}
-        missing = [d for d in DEFAULT_NAV if (d["name"], d.get("group")) not in existing]
-        if missing:
-            self.items.extend(missing)
-            self.save()
+        self._migrate()
 
     def groups(self):
         """内置分组顺序在前，用户自建分组按出现顺序追加"""
