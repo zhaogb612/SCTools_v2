@@ -27,6 +27,52 @@ def app_icon_path():
     return None
 
 
+def app_svg_path():
+    """软件图标的矢量源（resources/app.svg）。矢量放大不模糊，优先用它渲染启动图"""
+    base = config.APP_DIR
+    for p in (os.path.join(base, "resources", "app.svg"),
+              os.path.join(base, "_internal", "resources", "app.svg")):
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def render_app_icon(size):
+    """按目标像素尺寸渲染软件图标：优先 SVG 矢量渲染（清晰），回退 ICO 位图。
+
+    ICO 内最大只有 256px，启动图按 10% 屏幕短边约为 100~200px，
+    部分高分屏（如 4K 150% 缩放）会超过 256 而被放大导致模糊，
+    因此这里优先用 SVG 直接渲染到目标尺寸。
+    """
+    from PySide6.QtGui import QImage
+    from PySide6.QtCore import QSize
+
+    size = max(16, int(size))
+    svg = app_svg_path()
+    if svg:
+        try:
+            from PySide6.QtSvg import QSvgRenderer
+            renderer = QSvgRenderer(svg)
+            if renderer.isValid():
+                img = QImage(QSize(size, size), QImage.Format_ARGB32)
+                img.fill(Qt.transparent)
+                p = QPainter(img)
+                p.setRenderHint(QPainter.Antialiasing, True)
+                p.setRenderHint(QPainter.SmoothPixmapTransform, True)
+                renderer.render(p)
+                p.end()
+                if not img.isNull():
+                    return QPixmap.fromImage(img)
+        except Exception:
+            pass
+    ico = app_icon_path()
+    if ico:
+        pm = QPixmap(ico)
+        if not pm.isNull():
+            return pm.scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    return None
+
+
 def default_dir():
     p = os.path.join(config.APP_DIR, "resources", "splash")
     if not os.path.isdir(p) and getattr(sys, "frozen", False):
@@ -93,6 +139,21 @@ def _img_size(skin, base):
 
 
 _window_size = _img_size  # 兼容旧名引用
+
+
+def _icon_px(skin):
+    """软件图标启动图的目标像素边长（屏幕短边 × 百分比），并设下限避免过小"""
+    ratio = skin.get("splash_ratio", DEF_RATIO)
+    try:
+        ratio = max(MIN_RATIO, min(MAX_RATIO, int(ratio))) / 100.0
+    except (TypeError, ValueError):
+        ratio = DEF_RATIO / 100.0
+    scr = QApplication.primaryScreen()
+    if scr is None:
+        return 128
+    short = min(scr.availableGeometry().size().width(),
+                scr.availableGeometry().size().height())
+    return max(48, int(short * ratio))
 
 
 class SplashWindow(QWidget):
@@ -186,6 +247,17 @@ class LoadingOverlay(QWidget):
                 base = self._movie.currentPixmap().size()
                 self._movie.setScaledSize(_img_size(self._skin, base))
                 img_box.setMovie(self._movie)
+            elif image_path.lower().endswith((".ico", ".svg")):
+                # 软件图标：按目标像素尺寸矢量渲染，避免位图放大后发虚
+                target = _icon_px(self._skin)
+                dpr = QApplication.primaryScreen().devicePixelRatio() \
+                    if QApplication.primaryScreen() else 1.0
+                pm = render_app_icon(int(target * max(1.0, dpr)))
+                if pm is not None:
+                    pm.setDevicePixelRatio(max(1.0, dpr))
+                    img_box.setPixmap(pm)
+                else:
+                    img_box.setPixmap(QPixmap(image_path))
             else:
                 pm = QPixmap(image_path)
                 sz = _img_size(self._skin, pm.size())

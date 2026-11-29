@@ -4,7 +4,7 @@
 import os
 import sys
 
-from PySide6.QtCore import QPoint, QRect, QRectF, Qt
+from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import (QBrush, QColor, QIcon, QImage, QLinearGradient,
                            QPainter, QPixmap)
 from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsBlurEffect,
@@ -92,20 +92,13 @@ class MainWindow(QMainWindow):
         side_lay.setSpacing(10)
         self._side_lay = side_lay
 
-        # 折叠按钮：放在搜索框上方右侧，图标随折叠状态切换
-        top_row = QHBoxLayout()
-        top_row.setContentsMargins(0, 0, 0, 0)
-        top_row.setSpacing(6)
+        # 折叠按钮移到底部左侧（与导航列表分开），图标随折叠状态切换
         self.collapse_btn = QPushButton()
         self.collapse_btn.setObjectName("Ghost")
         self.collapse_btn.setFixedSize(28, 28)
         self.collapse_btn.setCursor(Qt.PointingHandCursor)
         self.collapse_btn.setToolTip("收起侧边栏（只显示图标）")
         self.collapse_btn.clicked.connect(self.toggle_sidebar)
-        top_row.addStretch()
-        top_row.addWidget(self.collapse_btn)
-        self._side_top_row = top_row
-        side_lay.addLayout(top_row)
 
         self.search = QLineEdit()
         self.search.setObjectName("SearchBox")
@@ -121,6 +114,23 @@ class MainWindow(QMainWindow):
         self.nav_list.setMouseTracking(True)  # 侧边项悬浮提示
         self.nav_list.itemEntered.connect(self._on_nav_hover)
         side_lay.addWidget(self.nav_list, 1)
+
+        # 底部栏：折叠按钮（左）+ 折叠后的小搜索按钮（右）
+        bottom_row = QHBoxLayout()
+        bottom_row.setContentsMargins(0, 0, 0, 0)
+        bottom_row.setSpacing(6)
+        bottom_row.addWidget(self.collapse_btn)
+        bottom_row.addStretch()
+        self.mini_search_btn = QPushButton()
+        self.mini_search_btn.setObjectName("Ghost")
+        self.mini_search_btn.setFixedSize(28, 28)
+        self.mini_search_btn.setCursor(Qt.PointingHandCursor)
+        self.mini_search_btn.setToolTip("搜索应用")
+        self.mini_search_btn.clicked.connect(self._focus_search)
+        self.mini_search_btn.setVisible(False)
+        bottom_row.addWidget(self.mini_search_btn)
+        self._side_bottom_row = bottom_row
+        side_lay.addLayout(bottom_row)
         body.addWidget(side)
 
         # 页面栈
@@ -284,10 +294,15 @@ class MainWindow(QMainWindow):
         self._apply_sidebar_state()
 
     def _apply_sidebar_state(self):
-        """折叠时窄栏只显示图标：隐藏搜索框、清空列表文字、缩窄内边距"""
+        """折叠时窄栏只显示图标：隐藏搜索框、清空列表文字、缩窄内边距；
+        底部改为显示「小搜索」按钮，点击展开侧栏并聚焦搜索框"""
         collapsed = getattr(self, "_sidebar_collapsed", False)
         self._sidebar.setFixedWidth(SIDEBAR_W_MINI if collapsed else SIDEBAR_W)
         self.search.setVisible(not collapsed)
+        self.mini_search_btn.setVisible(collapsed)
+        self.mini_search_btn.setIcon(icons.icon(
+            "search", self._palette_data.get("sidebar_sub", "#8A93A0")))
+        self.mini_search_btn.setIconSize(QSize(15, 15))
         m = 6 if collapsed else 10
         self._side_lay.setContentsMargins(m, 12, m, 12)
         accent = self._palette_data.get("sidebar_sub", "#8A93A0")
@@ -304,6 +319,13 @@ class MainWindow(QMainWindow):
         # 折叠时图标居中（约在收缩后 52px 可用宽度里居中），展开时恢复左对齐
         self.nav_list.setStyleSheet(
             "QListWidget#NavList::item {{ padding-left: {}px; }}".format(14 if collapsed else 6))
+
+    def _focus_search(self):
+        """折叠状态下点小搜索按钮：先展开侧栏，再聚焦搜索框"""
+        if getattr(self, "_sidebar_collapsed", False):
+            self.toggle_sidebar()
+        self.search.setFocus()
+        self.search.selectAll()
 
     def _row_name(self, row):
         """读取侧栏项名称：优先 UserRole（折叠时 item.text() 为空）"""

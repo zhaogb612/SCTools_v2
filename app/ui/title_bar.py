@@ -1,11 +1,16 @@
 # -*- coding: utf-8 -*-
 """标题栏：控制按钮支持两种样式——mac（红黄绿三色圆点）与 system（— □ × 原生样式），
 默认 mac；中部为悬浮提示区。无边框窗口由主窗口负责边缘拖拽缩放。"""
+import os
+
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QApplication
 
 from app.core import config
 from app.ui import icons
+
+APP_ICON_PATH = os.path.join(config.ICON_DIR, "..", "app.ico")
 
 
 def _circle_btn(name, color, hover, tooltip):
@@ -33,7 +38,7 @@ class TitleBar(QFrame):
         lay.setSpacing(6)
 
         logo = QLabel()
-        logo.setPixmap(icons.icon("app", "#1a73e8").pixmap(16, 16))
+        logo.setPixmap(self._app_pixmap(18))
         self._logo_label = logo
         lay.addWidget(logo)
 
@@ -98,6 +103,16 @@ class TitleBar(QFrame):
         self._style = self._win.skin.get("titlebar_style", "mac")
         self.refresh_icons()
 
+    def _app_pixmap(self, size):
+        """标题栏左上角图标：直接使用应用图标 app.ico（与 exe/窗口图标一致）"""
+        if os.path.isfile(APP_ICON_PATH):
+            pm = QPixmap(APP_ICON_PATH)
+            if not pm.isNull():
+                return pm.scaled(size, size, Qt.KeepAspectRatio,
+                                 Qt.SmoothTransformation)
+        # 图标文件缺失时回退内置矢量图
+        return icons.icon("app", self._win.palette_data()["on_brand"]).pixmap(size, size)
+
     def _sys_btn(self, slot, tooltip, hover=None):
         """原生系统样式按钮：占满标题栏高度、直角、hover 整块高亮（关闭键用原生红）"""
         b = QPushButton()
@@ -121,7 +136,7 @@ class TitleBar(QFrame):
 
     def refresh_icons(self):
         p = self._win.palette_data()
-        self._logo_label.setPixmap(icons.icon("app", p["on_brand"]).pixmap(16, 16))
+        self._logo_label.setPixmap(self._app_pixmap(18))
         mac = self._style != "system"
         # 系统样式下按钮贴齐窗口右上角，Mac 样式保留右侧留白
         self._lay.setContentsMargins(14, 0, 12 if mac else 0, 0)

@@ -3,7 +3,7 @@
 from app.core import config
 
 DEFAULT_GROUPS = ["社交媒体", "官方下载", "搜索引擎", "知识社区", "美化资源", "科技资讯",
-                  "常用网站", "常用软件", "游戏工具", "功能工具", "我的世界"]
+                  "常用网站", "常用软件", "游戏工具", "功能工具"]
 
 # 游戏工具分组（自旧「游戏工具」应用分类迁移）
 GAME_NAV = [
@@ -168,18 +168,11 @@ DEFAULT_NAV.extend([
     {"name": "什么值得买", "url": "https://www.smzdm.com/", "description": "购物比价与优惠信息", "group": "常用网站"},
     {"name": "央视网", "url": "https://www.cctv.com/", "description": "央视官网，新闻与视频", "group": "常用网站"},
 
-    # 我的世界（MC 社区与资源）
-    {"name": "Minecraft 官网", "url": "https://www.minecraft.net/zh-hans", "description": "我的世界官方正版", "group": "我的世界"},
-    {"name": "MC 百科", "url": "https://www.mcmod.cn/", "description": "国内最大 MC 模组百科", "group": "我的世界"},
-    {"name": "中文 Minecraft Wiki", "url": "https://zh.minecraft.wiki/", "description": "官方 Wiki 中文站，资料最全", "group": "我的世界"},
-    {"name": "苦力怕论坛", "url": "https://klpbbs.com/", "description": "国内活跃 MC 论坛，基岩版资源多", "group": "我的世界"},
-    {"name": "MineBBS", "url": "https://www.minebbs.com/", "description": "老牌 MC 中文论坛，整合包与插件", "group": "我的世界"},
-    {"name": "XyeBBS", "url": "https://www.xyebbs.com/", "description": "新兴 MC 中文论坛", "group": "我的世界"},
-    {"name": "CurseForge", "url": "https://www.curseforge.com/", "description": "全球最大模组平台", "group": "我的世界"},
-    {"name": "Modrinth", "url": "https://modrinth.com/", "description": "开源友好的模组平台，下载快", "group": "我的世界"},
-    {"name": "HMCL 启动器", "url": "https://hmcl.huangyuhui.net/", "description": "常用第三方启动器（Java 版）", "group": "我的世界"},
-    {"name": "PCL2 启动器", "url": "https://afdian.com/a/LTCat", "description": "主流第三方启动器（爱发电发布页）", "group": "我的世界"},
-    {"name": "MC 服务器列表", "url": "https://minecraftservers.org/", "description": "全球服务器列表", "group": "我的世界"},
+    # 我的世界（精简版：并入「游戏工具」，只保留最常用的启动器与百科，排在最后）
+    {"name": "Minecraft 官网", "url": "https://www.minecraft.net/zh-hans", "description": "我的世界官方正版", "group": "游戏工具"},
+    {"name": "MC 百科", "url": "https://www.mcmod.cn/", "description": "国内最大 MC 模组百科", "group": "游戏工具"},
+    {"name": "HMCL 启动器", "url": "https://hmcl.huangyuhui.net/", "description": "常用第三方启动器（Java 版）", "group": "游戏工具"},
+    {"name": "PCL2 启动器", "url": "https://afdian.com/a/LTCat", "description": "主流第三方启动器（爱发电发布页）", "group": "游戏工具"},
 
     # 常用软件（普通人高频，原清单缺失）
     {"name": "7-Zip", "url": "https://www.7-zip.org/", "description": "免费开源压缩工具", "group": "常用软件"},
@@ -204,6 +197,9 @@ REMOVED_NAV = {
     ("差评", "科技资讯"),
 }
 
+# 已废弃的整个分组：其中的条目全部移除（「我的世界」已并入「游戏工具」）
+REMOVED_GROUPS = {"我的世界"}
+
 
 class NavManager:
     def __init__(self):
@@ -212,11 +208,12 @@ class NavManager:
         self._migrate()
 
     def _migrate(self):
-        """默认清单更新后合并进已有配置：剔除已下线站点，按 名称+分组 去重补入新增项，
-        不动用户自行删除的其它条目"""
+        """默认清单更新后合并进已有配置：剔除已下线站点与废弃分组，
+        按 名称+分组 去重补入新增项，不动用户自行删除的其它条目"""
         before = len(self.items)
         self.items = [it for it in self.items
-                      if (it.get("name"), it.get("group")) not in REMOVED_NAV]
+                      if (it.get("name"), it.get("group")) not in REMOVED_NAV
+                      and it.get("group") not in REMOVED_GROUPS]
         existing = {(it.get("name"), it.get("group")) for it in self.items}
         missing = [d for d in DEFAULT_NAV if (d["name"], d.get("group")) not in existing]
         if missing:

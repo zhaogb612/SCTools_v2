@@ -4,7 +4,7 @@ import json
 import os
 import sys
 
-APP_VER = "3.5"   # 与 GitHub Release tag 对应（tag 形如 v3.5 时此处写 "3.5"）
+APP_VER = "3.4"   # 与 GitHub Release tag 对应（tag 形如 v3.4 时此处写 "3.4"）
 
 def _base_dir():
     if getattr(sys, "frozen", False):

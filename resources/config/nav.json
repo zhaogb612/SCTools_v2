@@ -955,72 +955,6 @@
       "group": "常用网站"
     },
     {
-      "name": "Minecraft 官网",
-      "url": "https://www.minecraft.net/zh-hans",
-      "description": "我的世界官方正版",
-      "group": "我的世界"
-    },
-    {
-      "name": "MC 百科",
-      "url": "https://www.mcmod.cn/",
-      "description": "国内最大 MC 模组百科",
-      "group": "我的世界"
-    },
-    {
-      "name": "中文 Minecraft Wiki",
-      "url": "https://zh.minecraft.wiki/",
-      "description": "官方 Wiki 中文站，资料最全",
-      "group": "我的世界"
-    },
-    {
-      "name": "苦力怕论坛",
-      "url": "https://klpbbs.com/",
-      "description": "国内活跃 MC 论坛，基岩版资源多",
-      "group": "我的世界"
-    },
-    {
-      "name": "MineBBS",
-      "url": "https://www.minebbs.com/",
-      "description": "老牌 MC 中文论坛，整合包与插件",
-      "group": "我的世界"
-    },
-    {
-      "name": "XyeBBS",
-      "url": "https://www.xyebbs.com/",
-      "description": "新兴 MC 中文论坛",
-      "group": "我的世界"
-    },
-    {
-      "name": "CurseForge",
-      "url": "https://www.curseforge.com/",
-      "description": "全球最大模组平台",
-      "group": "我的世界"
-    },
-    {
-      "name": "Modrinth",
-      "url": "https://modrinth.com/",
-      "description": "开源友好的模组平台，下载快",
-      "group": "我的世界"
-    },
-    {
-      "name": "HMCL 启动器",
-      "url": "https://hmcl.huangyuhui.net/",
-      "description": "常用第三方启动器（Java 版）",
-      "group": "我的世界"
-    },
-    {
-      "name": "PCL2 启动器",
-      "url": "https://afdian.com/a/LTCat",
-      "description": "主流第三方启动器（爱发电发布页）",
-      "group": "我的世界"
-    },
-    {
-      "name": "MC 服务器列表",
-      "url": "https://minecraftservers.org/",
-      "description": "全球服务器列表",
-      "group": "我的世界"
-    },
-    {
       "name": "7-Zip",
       "url": "https://www.7-zip.org/",
       "description": "免费开源压缩工具",
@@ -1103,6 +1037,30 @@
       "url": "https://www.cheatengine.org/",
       "description": "内存修改器（单机游戏调试）",
       "group": "常用软件"
+    },
+    {
+      "name": "Minecraft 官网",
+      "url": "https://www.minecraft.net/zh-hans",
+      "description": "我的世界官方正版",
+      "group": "游戏工具"
+    },
+    {
+      "name": "MC 百科",
+      "url": "https://www.mcmod.cn/",
+      "description": "国内最大 MC 模组百科",
+      "group": "游戏工具"
+    },
+    {
+      "name": "HMCL 启动器",
+      "url": "https://hmcl.huangyuhui.net/",
+      "description": "常用第三方启动器（Java 版）",
+      "group": "游戏工具"
+    },
+    {
+      "name": "PCL2 启动器",
+      "url": "https://afdian.com/a/LTCat",
+      "description": "主流第三方启动器（爱发电发布页）",
+      "group": "游戏工具"
     }
   ]
 }
