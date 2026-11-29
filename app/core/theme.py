@@ -229,6 +229,19 @@ QLineEdit#SearchBox {{
 }}
 QLineEdit#SearchBox:focus {{ border-color: {accent}; }}
 
+/* 折叠态的小搜索按钮：与搜索框同位置的方形图标按钮 */
+QPushButton#MiniSearch {{
+    background: {panel2}; border: 1px solid {border};
+    border-radius: 0;
+}}
+QPushButton#MiniSearch:hover {{ border-color: {accent}; }}
+
+/* 侧栏折叠按钮：无背景、无边框，仅悬停时淡淡高亮 */
+QPushButton#CollapseBtn {{
+    background: transparent; border: none; border-radius: 0;
+}}
+QPushButton#CollapseBtn:hover {{ background: {sidebar_hover}; }}
+
 QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
 QScrollBar:vertical {{ background: transparent; width: 8px; margin: 0; }}

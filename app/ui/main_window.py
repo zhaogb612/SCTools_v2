@@ -92,19 +92,23 @@ class MainWindow(QMainWindow):
         side_lay.setSpacing(10)
         self._side_lay = side_lay
 
-        # 折叠按钮移到底部左侧（与导航列表分开），图标随折叠状态切换
-        self.collapse_btn = QPushButton()
-        self.collapse_btn.setObjectName("Ghost")
-        self.collapse_btn.setFixedSize(28, 28)
-        self.collapse_btn.setCursor(Qt.PointingHandCursor)
-        self.collapse_btn.setToolTip("收起侧边栏（只显示图标）")
-        self.collapse_btn.clicked.connect(self.toggle_sidebar)
-
+        # 顶部：搜索框与折叠后的小搜索按钮占据同一位置（互斥显示），
+        # 折叠按钮固定在最底部、无背景
         self.search = QLineEdit()
         self.search.setObjectName("SearchBox")
         self.search.setPlaceholderText("搜索应用...")
         self.search.textChanged.connect(self._on_search)
         side_lay.addWidget(self.search)
+
+        # 折叠态：与搜索框同位置的仅图标按钮（点击展开并聚焦搜索）
+        self.mini_search_btn = QPushButton()
+        self.mini_search_btn.setObjectName("MiniSearch")
+        self.mini_search_btn.setFixedHeight(30)
+        self.mini_search_btn.setCursor(Qt.PointingHandCursor)
+        self.mini_search_btn.setToolTip("搜索应用")
+        self.mini_search_btn.clicked.connect(self._focus_search)
+        self.mini_search_btn.setVisible(False)
+        side_lay.addWidget(self.mini_search_btn)
 
         self.nav_list = QListWidget()
         self.nav_list.setObjectName("NavList")
@@ -115,22 +119,14 @@ class MainWindow(QMainWindow):
         self.nav_list.itemEntered.connect(self._on_nav_hover)
         side_lay.addWidget(self.nav_list, 1)
 
-        # 底部栏：折叠按钮（左）+ 折叠后的小搜索按钮（右）
-        bottom_row = QHBoxLayout()
-        bottom_row.setContentsMargins(0, 0, 0, 0)
-        bottom_row.setSpacing(6)
-        bottom_row.addWidget(self.collapse_btn)
-        bottom_row.addStretch()
-        self.mini_search_btn = QPushButton()
-        self.mini_search_btn.setObjectName("Ghost")
-        self.mini_search_btn.setFixedSize(28, 28)
-        self.mini_search_btn.setCursor(Qt.PointingHandCursor)
-        self.mini_search_btn.setToolTip("搜索应用")
-        self.mini_search_btn.clicked.connect(self._focus_search)
-        self.mini_search_btn.setVisible(False)
-        bottom_row.addWidget(self.mini_search_btn)
-        self._side_bottom_row = bottom_row
-        side_lay.addLayout(bottom_row)
+        # 底部：折叠按钮（无背景，仅悬停时淡淡高亮）
+        self.collapse_btn = QPushButton()
+        self.collapse_btn.setObjectName("CollapseBtn")
+        self.collapse_btn.setFixedSize(26, 26)
+        self.collapse_btn.setCursor(Qt.PointingHandCursor)
+        self.collapse_btn.setToolTip("收起侧边栏（只显示图标）")
+        self.collapse_btn.clicked.connect(self.toggle_sidebar)
+        side_lay.addWidget(self.collapse_btn, 0, Qt.AlignLeft)
         body.addWidget(side)
 
         # 页面栈
@@ -294,20 +290,20 @@ class MainWindow(QMainWindow):
         self._apply_sidebar_state()
 
     def _apply_sidebar_state(self):
-        """折叠时窄栏只显示图标：隐藏搜索框、清空列表文字、缩窄内边距；
-        底部改为显示「小搜索」按钮，点击展开侧栏并聚焦搜索框"""
+        """折叠时窄栏只显示图标：搜索框换成同位置的小搜索按钮，
+        列表文字清空、内边距收窄；底部折叠按钮图标随状态切换"""
         collapsed = getattr(self, "_sidebar_collapsed", False)
         self._sidebar.setFixedWidth(SIDEBAR_W_MINI if collapsed else SIDEBAR_W)
         self.search.setVisible(not collapsed)
         self.mini_search_btn.setVisible(collapsed)
-        self.mini_search_btn.setIcon(icons.icon(
-            "search", self._palette_data.get("sidebar_sub", "#8A93A0")))
-        self.mini_search_btn.setIconSize(QSize(15, 15))
+        accent = self._palette_data.get("sidebar_sub", "#8A93A0")
+        self.mini_search_btn.setIcon(icons.icon("search", accent))
+        self.mini_search_btn.setIconSize(QSize(16, 16))
         m = 6 if collapsed else 10
         self._side_lay.setContentsMargins(m, 12, m, 12)
-        accent = self._palette_data.get("sidebar_sub", "#8A93A0")
         self.collapse_btn.setIcon(icons.icon(
             "chevron_right" if collapsed else "chevron_left", accent))
+        self.collapse_btn.setIconSize(QSize(15, 15))
         self.collapse_btn.setToolTip("展开侧边栏" if collapsed else "收起侧边栏（只显示图标）")
         self.nav_list.blockSignals(True)
         for row in range(self.nav_list.count()):
