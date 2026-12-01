@@ -4,7 +4,7 @@
 import os
 import sys
 
-from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt
+from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (QBrush, QColor, QIcon, QImage, QLinearGradient,
                            QPainter, QPixmap)
 from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsBlurEffect,
@@ -351,6 +351,33 @@ class MainWindow(QMainWindow):
         self._reset_scroll(target)
         self.set_hint("")
 
+    def _snapshot_scrolls(self):
+        """记录所有页面内滚动区的当前滚动位置（换样式表前调用）"""
+        state = []
+        for page in (self.tools_page, self.nav_page, self.settings_page,
+                     self.check_page, self.about_page):
+            if page is None:
+                continue
+            for area in page.findChildren(QScrollArea):
+                state.append((area, area.verticalScrollBar().value()))
+        return state
+
+    def _restore_scrolls(self, state):
+        """恢复滚动位置：样式表重算后范围会短暂变化，延迟一拍再写回，
+        避免页面在拖动滑条时跳到最底部"""
+        if not state:
+            return
+
+        def _apply():
+            for area, value in state:
+                try:
+                    vsb = area.verticalScrollBar()
+                    vsb.setValue(min(value, vsb.maximum()))
+                except RuntimeError:
+                    pass   # 控件已被销毁（如设置页重建）
+
+        QTimer.singleShot(0, _apply)
+
     @staticmethod
     def _reset_scroll(page):
         """切换页面后把内部滚动区回到顶部。
@@ -406,7 +433,11 @@ class MainWindow(QMainWindow):
         self._blur_cache = None
         self._scaled_bg_cache = None   # 换图/换主题时清空缩放缓存
         self._win_qss = build_qss(self._palette_data, self.skin.get("opacity", 92))
+        # 重设全局样式表会让 Qt 重新 polish 所有控件，期间滚动区的范围会被重算，
+        # 导致当前页（尤其设置页）的滚动位置被顶到底部。这里先记录、之后再恢复。
+        saved = self._snapshot_scrolls()
         self.window().setStyleSheet(self._win_qss)
+        self._restore_scrolls(saved)
         config.save_json("skin.json", self.skin)
         # 侧边栏图标随主题适配色（白天深灰、夜间浅灰）
         ic_color = self._palette_data["sidebar_sub"]

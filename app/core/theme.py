@@ -255,9 +255,10 @@ QPushButton#IconBtn:hover {{ background: {sidebar_hover}; }}
 QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
 
-/* 网站导航页右侧网址区：外层 QFrame 承托底色（与左侧分类列表同样随不透明度变化），
-   滚动区本身保持透明，避免 QScrollArea 内层 QWidget 的 QSS 背景渲染不可靠 */
-QFrame#NavPanel {{ background: {card}; border: 1px solid {border}; }}
+/* 网站导航页右侧网址区：面板本身不铺卡片底色（只留边框），
+   让网址卡片直接坐在页面背景上——这样它与工具箱卡片颜色完全一致，
+   不会出现"面板底色 + 卡片底色"两层叠加导致两种卡片不同色的问题 */
+QFrame#NavPanel {{ background: transparent; border: 1px solid {border}; }}
 QScrollArea#NavHost {{ background: transparent; border: none; }}
 QWidget#NavHostBody {{ background: transparent; }}
 QScrollBar:vertical {{ background: transparent; width: 8px; margin: 0; }}
