@@ -63,6 +63,7 @@ class MainWindow(QMainWindow):
         self.skin = config.load_json("skin.json", dict(DEFAULT_SKIN))
         self._palette_data = palette(self.skin.get("scheme", "晴空蓝"), self.skin.get("mode", "day"))
         self._bg_pixmap = None
+        self._scaled_bg_cache = None   # (key, pixmap)：按窗口尺寸缓存的缩放图
         self._blur_cache = None  # ((size, blur, path), pixmap)
         # 无边框窗口：全局事件过滤器实现边缘拖拽缩放
         QApplication.instance().installEventFilter(self)
@@ -403,6 +404,7 @@ class MainWindow(QMainWindow):
             if bg:
                 self.skin["bg_image"] = ""
         self._blur_cache = None
+        self._scaled_bg_cache = None   # 换图/换主题时清空缩放缓存
         self._win_qss = build_qss(self._palette_data, self.skin.get("opacity", 92))
         self.window().setStyleSheet(self._win_qss)
         config.save_json("skin.json", self.skin)
@@ -539,36 +541,40 @@ class MainWindow(QMainWindow):
             grad.setColorAt(1.0, QColor(255, 255, 255, 0))
             painter.fillRect(rect, QBrush(grad))
 
+    def _scaled_bg(self):
+        """按窗口尺寸缓存缩放后的背景图：只在尺寸变化时重算一次，
+        避免每帧 paintEvent 都做一次缩放（反复平滑缩放会累积发虚）。"""
+        if self._bg_pixmap is None or self._bg_pixmap.isNull():
+            return None
+        key = (self._bg_pixmap.cacheKey(), self.width(), self.height())
+        if getattr(self, "_scaled_bg_cache", None) and self._scaled_bg_cache[0] == key:
+            return self._scaled_bg_cache[1]
+        scaled = self._bg_pixmap.scaled(
+            self.size(), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+        self._scaled_bg_cache = (key, scaled)
+        return scaled
+
     def _blurred_bg(self):
+        """背景图模糊：沿用最初版本「降采样 → 升采样」近似高斯的做法。
+
+        blur = 0 时直接返回原图（零处理，保证完全清晰）；
+        非零时按与最初版本一致的非线性曲线换算降采样倍率，
+        100% 时背景完全不可辨。
+        """
         blur = int(self.skin.get("blur", 0))
-        if blur <= 0 or self._bg_pixmap is None:
-            return self._bg_pixmap
-        key = (self._bg_pixmap.cacheKey(), blur)
+        base = self._scaled_bg()
+        if base is None or blur <= 0:
+            return base                      # 0 = 完全清晰，零处理
+        key = (base.cacheKey(), blur)
         if self._blur_cache and self._blur_cache[0] == key:
             return self._blur_cache[1]
-        pm = self._bg_pixmap
-
-        # 细粒度模糊：两遍「降采样 → 升采样」近似高斯，弱模糊区间也能平滑过渡。
-        # 旧实现用 2 + 38*(b/100)^1.5 单遍缩放，低值区变化过猛，
-        # 小幅拖动就出现生硬的块状模糊（用户反馈"模糊得很难看"）。
-        # 现在改为：
-        #   1) 半径随 blur 线性增长，低值区步进更小（1.0 ~ 16.0 像素等效半径）；
-        #   2) 两遍模糊叠加，边缘过渡更柔和，不再出现硬边；
-        #   3) 半径按 DPR 与窗口尺寸归一，不同分辨率下观感一致。
-        ratio = max(0, min(100, blur)) / 100.0
-        radius = 1.0 + 15.0 * ratio          # 等效模糊半径（像素）
-        # 每一遍的降采样倍率取半径的平方根，两遍叠加后总模糊量≈radius
-        step = max(1.0, radius ** 0.5)
-
-        def _one_pass(img):
-            small = img.scaled(
-                max(1, int(img.width() / step)),
-                max(1, int(img.height() / step)),
-                Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-            return small.scaled(img.width(), img.height(),
-                                Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-
-        out = _one_pass(_one_pass(pm))
+        factor = 2 + 38 * (blur / 100.0) ** 1.5
+        small = base.scaled(
+            max(1, int(round(base.width() / factor))),
+            max(1, int(round(base.height() / factor))),
+            Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+        out = small.scaled(base.width(), base.height(),
+                           Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
         self._blur_cache = (key, out)
         return out
 
@@ -583,21 +589,26 @@ class MainWindow(QMainWindow):
         has_bg = bg is not None and not bg.isNull()
         base = QColor(self._palette_data["bg"])
         if has_bg:
-            scaled = bg.scaled(self.size(), Qt.KeepAspectRatioByExpanding,
-                               Qt.SmoothTransformation)
-            x = (self.width() - scaled.width()) // 2
-            y = (self.height() - scaled.height()) // 2
-            # 先垫底色再叠加背景图：背景图本身的透明像素也不会露出桌面
+            x = (self.width() - bg.width()) // 2
+            y = (self.height() - bg.height()) // 2
+            # 1) 先垫主题底色：背景图的透明区域不会露出桌面
+            base.setAlpha(int(255 * opacity / 100))
+            painter.fillRect(self.rect(), base)
+            # 2) 叠背景图（随面板不透明度整体淡化）
             if opacity < 100:
-                base.setAlpha(int(255 * opacity / 100))
-                painter.fillRect(self.rect(), base)
                 painter.setOpacity(opacity / 100.0)
-                painter.drawPixmap(x, y, scaled)
+                painter.drawPixmap(x, y, bg)
                 painter.setOpacity(1.0)
             else:
-                painter.fillRect(self.rect(), base)
-                painter.drawPixmap(x, y, scaled)
-            painter.fillRect(self.rect(), QColor(0, 0, 0, int(40 * (1 - opacity / 100.0))))
+                painter.drawPixmap(x, y, bg)
+            # 3) 背景遮罩：在图片之上盖一层与主题同色的轻膜（约 18% 不透明），
+            #    把照片压淡，让上层卡片/图标/文字保持对比度；
+            #    这层很轻，不会让清晰图片看起来发糊。
+            scrim = QColor(self._palette_data["bg"])
+            scrim.setAlpha(46)
+            painter.fillRect(self.rect(), scrim)
+            if opacity < 100:
+                painter.fillRect(self.rect(), QColor(0, 0, 0, int(40 * (1 - opacity / 100.0))))
         elif eff in ("mica", "acrylic"):
             # 无背景图 + 效果开启：模拟层（Mica 冷白霜 / Acrylic 品牌雾）
             painter.fillRect(self.rect(), base)
