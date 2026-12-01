@@ -349,6 +349,8 @@ class MainWindow(QMainWindow):
             target = self.tools_page
         self.stack.setCurrentWidget(target)
         self._reset_scroll(target)
+        self.repaint()          # 透明页面切换后强制整窗重绘，防止旧字节残留
+        QTimer.singleShot(0, self.repaint)
         self.set_hint("")
 
     def _snapshot_scrolls(self):
