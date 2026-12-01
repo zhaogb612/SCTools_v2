@@ -10,7 +10,8 @@ from PySide6.QtGui import (QBrush, QColor, QIcon, QImage, QLinearGradient,
 from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsBlurEffect,
                                QGraphicsScene, QHBoxLayout, QLineEdit,
                                QListWidget, QListWidgetItem, QMainWindow,
-                               QPushButton, QStackedWidget, QVBoxLayout, QWidget)
+                               QPushButton, QScrollArea, QStackedWidget,
+                               QVBoxLayout, QWidget)
 
 from app.core import config
 from app.core.app_manager import AppManager
@@ -335,17 +336,37 @@ class MainWindow(QMainWindow):
     def _on_nav(self, row):
         name = self._row_name(row)
         if name == NAV_PAGE_NAME:
-            self.stack.setCurrentWidget(self.nav_page)
+            target = self.nav_page
         elif name == SET_PAGE_NAME:
-            self.stack.setCurrentWidget(self.settings_page)
+            target = self.settings_page
         elif name == CHECK_PAGE_NAME:
-            self.stack.setCurrentWidget(self.check_page)
+            target = self.check_page
         elif name == ABOUT_PAGE_NAME:
-            self.stack.setCurrentWidget(self.about_page)
+            target = self.about_page
         else:
             self.tools_page.set_category(name or "全部应用")
-            self.stack.setCurrentWidget(self.tools_page)
+            target = self.tools_page
+        self.stack.setCurrentWidget(target)
+        self._reset_scroll(target)
         self.set_hint("")
+
+    @staticmethod
+    def _reset_scroll(page):
+        """切换页面后把内部滚动区回到顶部。
+
+        设置页/关于页/导航页都套着滚动区，且设置页与关于页的滚动条是自动隐藏的——
+        如果上次浏览时滚到了底部，切回来会直接停在第底部，看起来像"页面掉到底下"。
+        这里对页面内所有 QScrollArea 统一归零。
+        """
+        if page is None:
+            return
+        for area in page.findChildren(QScrollArea):
+            vsb = area.verticalScrollBar()
+            if vsb is not None and vsb.value() != 0:
+                vsb.setValue(0)
+            hsb = area.horizontalScrollBar()
+            if hsb is not None and hsb.value() != 0:
+                hsb.setValue(0)
 
     def _on_search(self, text):
         if self.stack.currentWidget() is not self.tools_page:
@@ -434,6 +455,7 @@ class MainWindow(QMainWindow):
         self.settings_page = SettingsPage(self)
         self.stack.insertWidget(idx, self.settings_page)
         self.stack.setCurrentWidget(self.settings_page)
+        self._reset_scroll(self.settings_page)
 
     def reload_all_pages(self):
         self._fill_sidebar()
