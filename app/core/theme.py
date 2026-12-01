@@ -255,10 +255,11 @@ QPushButton#IconBtn:hover {{ background: {sidebar_hover}; }}
 QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
 
-/* 网站导航页右侧网址区：面板本身不铺卡片底色（只留边框），
-   让网址卡片直接坐在页面背景上——这样它与工具箱卡片颜色完全一致，
-   不会出现"面板底色 + 卡片底色"两层叠加导致两种卡片不同色的问题 */
-QFrame#NavPanel {{ background: transparent; border: 1px solid {border}; }}
+/* 网站导航页右侧网址区：铺一层「浅透明度遮罩」承托内容。
+   遮罩比卡片更淡（约为卡片透明度的一半），既能让网址卡片从背景中浮起来、
+   不至于直接压在壁纸上显得杂乱，又不会像实心面板那样死板；
+   遮罩透明度随「面板不透明度」联动，不加任何边框细线。 */
+QFrame#NavPanel {{ background: {card_veil}; border: none; }}
 QScrollArea#NavHost {{ background: transparent; border: none; }}
 QWidget#NavHostBody {{ background: transparent; }}
 QScrollBar:vertical {{ background: transparent; width: 8px; margin: 0; }}
@@ -376,6 +377,8 @@ QFrame#AboutSep {{ background: {border}; }}
         sidebar_hover=p["sidebar_hover"], sidebar_selected_bg=s(p["sidebar_selected_bg"]),
         sidebar_selected_text=p["sidebar_selected_text"],
         panel2=s(p["panel2"]), card=s(p["panel"]),
+        # 浅遮罩：卡片不透明度的一半（最低 8），用于导航右侧面板等"轻覆盖"场景
+        card_veil=_rgba(p["panel"], max(8, int(255 * a / 100 / 2))),
         text=p["text"], sub=p["sub"], accent=p["accent"], accent_hover=p["accent_hover"],
         border=p["border"], hover=s(p["hover"]), selected=s(p["selected"]),
     )
