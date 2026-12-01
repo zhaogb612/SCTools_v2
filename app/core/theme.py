@@ -255,9 +255,11 @@ QPushButton#IconBtn:hover {{ background: {sidebar_hover}; }}
 QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
 
-/* 网站导航页右侧网址区：带面板底色并跟随「面板不透明度」 */
-QScrollArea#NavHost {{ background: {card}; border: 1px solid {border}; }}
-QWidget#NavHostBody {{ background: {card}; }}
+/* 网站导航页右侧网址区：外层 QFrame 承托底色（与左侧分类列表同样随不透明度变化），
+   滚动区本身保持透明，避免 QScrollArea 内层 QWidget 的 QSS 背景渲染不可靠 */
+QFrame#NavPanel {{ background: {card}; border: 1px solid {border}; }}
+QScrollArea#NavHost {{ background: transparent; border: none; }}
+QWidget#NavHostBody {{ background: transparent; }}
 QScrollBar:vertical {{ background: transparent; width: 8px; margin: 0; }}
 QScrollBar::handle:vertical {{ background: {border}; min-height: 30px; }}
 QScrollBar::handle:vertical:hover {{ background: {sub}; }}

@@ -184,7 +184,14 @@ class NavPage(QWidget):
         self.cat_list.currentRowChanged.connect(self._on_category)
         body.addWidget(self.cat_list)
 
-        # 右侧网址区：套一层浅底容器，自定义背景图/半透明面板下文字依然清晰
+        # 右侧网址区：外层 QFrame 承托底色（与左侧分类列表一样跟随面板不透明度），
+        # 滚动区与内部容器保持透明——QScrollArea 内层 QWidget 的 QSS 背景不可靠
+        self._nav_panel = QFrame()
+        self._nav_panel.setObjectName("NavPanel")
+        panel_lay = QVBoxLayout(self._nav_panel)
+        panel_lay.setContentsMargins(10, 10, 10, 10)
+        panel_lay.setSpacing(0)
+
         self._scroll = QScrollArea()
         self._scroll.setObjectName("NavHost")
         self._scroll.setWidgetResizable(True)
@@ -192,11 +199,12 @@ class NavPage(QWidget):
         self._host = QWidget()
         self._host.setObjectName("NavHostBody")
         self._host_lay = QVBoxLayout(self._host)
-        self._host_lay.setContentsMargins(14, 12, 14, 12)
+        self._host_lay.setContentsMargins(4, 2, 4, 2)
         self._host_lay.setSpacing(10)
         self._scroll.setWidget(self._host)
+        panel_lay.addWidget(self._scroll)
         self._apply_panel_bg()
-        body.addWidget(self._scroll, 1)
+        body.addWidget(self._nav_panel, 1)
         root.addLayout(body, 1)
 
         self.rebuild()
@@ -215,30 +223,11 @@ class NavPage(QWidget):
     def refresh_theme(self):
         # favicon 为彩色位图无需换色，仅默认 globe 图标随主题着色
         self._walk_chips(lambda chip: chip.set_favicon())
-        self._apply_panel_bg()
 
     def _apply_panel_bg(self):
-        """右侧网址区的底色跟随「面板不透明度」。
-
-        QScrollArea 的通用规则会把内部视口也设成 transparent，
-        只写 QSS 时滚动区实际画不出底色，导致它看起来不随透明度变化。
-        这里直接按当前不透明度算 rgba 并写到内部容器上，与左侧分类列表保持一致。
-        """
-        try:
-            alpha = int(self._win.skin.get("opacity", 100))
-        except (TypeError, ValueError):
-            alpha = 100
-        a = max(20, min(100, alpha))
-        panel = self._win.palette_data().get("panel", "#FFFFFF")
-        r, g, b = int(panel[1:3], 16), int(panel[3:5], 16), int(panel[5:7], 16)
-        rgba = "rgba({},{},{},{})".format(r, g, b, int(255 * a / 100))
-        for w in (self._host, self._scroll.viewport(), self._scroll):
-            w.setStyleSheet("background: {};".format(rgba))
-        # 边框单独保留（不参与透明度），视觉上仍有清晰边界
-        self._scroll.setStyleSheet(
-            "QScrollArea#NavHost {{ background: {0}; border: 1px solid {1}; }}"
-            "QScrollArea#NavHost > QWidget > QWidget {{ background: {0}; }}".format(
-                rgba, self._win.palette_data().get("border", "#C9D6DE")))
+        """右侧面板底色由 QSS 的 QFrame#NavPanel 负责（随面板不透明度变化），
+        这里无需再单独设置——保留方法名仅为兼容既有调用点。"""
+        return
 
     def stop_workers(self):
         """退出前停掉全部抓取线程（主窗口 closeEvent 调用）"""
