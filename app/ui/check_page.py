@@ -4,11 +4,11 @@
 import json
 import subprocess
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton,
                                QScrollArea, QVBoxLayout, QWidget)
 
-SECTION_H = 260   # 硬件信息 / 应用配置扫描 两个区块的固定最小高度（保持对称）
+SECTION_MIN_H = 150   # 硬件信息 / 应用配置扫描 两区块的最小高度
 
 _PS = (    "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
     "$ErrorActionPreference = 'SilentlyContinue'; "
@@ -81,6 +81,7 @@ class CheckPage(QWidget):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.NoFrame)
         host = QWidget()
         self._col = QVBoxLayout(host)
         self._col.setContentsMargins(0, 0, 12, 0)
@@ -90,30 +91,28 @@ class CheckPage(QWidget):
 
         # 硬件信息区（检测后填充）
         self._info_frame, self._info_col = self._make_section("硬件信息")
-        self._info_label = QLabel("尚未检测。点击右上角「开始检测」采集本机硬件配置。")
+        self._info_label = QLabel("正在采集硬件信息，请稍候…")
         self._info_label.setWordWrap(True)
         self._info_col.addWidget(self._info_label)
-        # 两个区块高度保持 1:1：硬件信息未检测时只有一行提示，若不限制会被压扁，
-        # 而配置扫描区内容多会撑得很高，两区看起来不对称
-        self._info_frame.setMinimumHeight(SECTION_H)
+        # 两区块按 1:1 分配空间：未检测时硬件区不会被压扁，检测后内容变多也能
+        # 与配置扫描区保持相对均衡（配合下方 QVBoxLayout 的拉伸因子）
+        self._info_frame.setMinimumHeight(SECTION_MIN_H)
 
         # 配置文件扫描区（原功能保留）
         self._cfg_frame, self._cfg_col = self._make_section("应用配置扫描")
-        self._cfg_frame.setMinimumHeight(SECTION_H)
+        self._cfg_frame.setMinimumHeight(SECTION_MIN_H)
         row = QHBoxLayout()
-        self.result_label = QLabel("扫描 tools.json 应用路径与 nav.json 导航配置。")
+        self.result_label = QLabel("正在扫描配置…")
         self.result_label.setWordWrap(True)
+        self.result_label.setAlignment(Qt.AlignTop)
         row.addWidget(self.result_label, 1)
-        cfg_btn = QPushButton("扫描配置")
+        cfg_btn = QPushButton("重新扫描")
         cfg_btn.setObjectName("Ghost")
         cfg_btn.setCursor(Qt.PointingHandCursor)
         cfg_btn.clicked.connect(self._run_check)
         row.addWidget(cfg_btn)
         self._cfg_col.addLayout(row)
         self._cfg_col.addStretch()
-        # 末尾留白：多余竖向空间交给 stretch，两块区域就稳定保持在固定高度，
-        # 不会因为某一侧内容多少而互相挤压
-        self._col.addStretch()
 
     def _make_section(self, title):
         frame = QFrame()
@@ -124,19 +123,40 @@ class CheckPage(QWidget):
         label = QLabel(title)
         label.setObjectName("GroupTitle")
         v.addWidget(label)
-        self._col.addWidget(frame)
+        # 拉伸因子 1：两个区块按 1:1 分配可用高度，窗口越大两者同步变高
+        self._col.addWidget(frame, 1)
         return frame, v
+
+    # -- 自动检测 ----------------------------------------------------------
+    def showEvent(self, e):
+        """首次打开本页时自动跑一次硬件检测与配置扫描，省去手动点击"""
+        super().showEvent(e)
+        if getattr(self, "_auto_done", False):
+            return
+        self._auto_done = True
+        QTimer.singleShot(120, self._auto_start)
+
+    def _auto_start(self):
+        if not (self._thread and self._thread.isRunning()):
+            self._start_detect()
+        self._run_check()
 
     # -- 硬件检测 ----------------------------------------------------------
     def _start_detect(self):
         if self._thread and self._thread.isRunning():
             return
         self._info_label.setText("正在采集硬件信息，请稍候（约 2~5 秒）...")
+        self.check_btn.setText("检测中...")
         self.check_btn.setEnabled(False)
         self._thread = DetectThread()
         self._thread.got.connect(self._fill)
         self._thread.failed.connect(self._on_fail)
-        self._thread.finished.connect(lambda: self.check_btn.setEnabled(True))
+
+        def _done():
+            self.check_btn.setEnabled(True)
+            self.check_btn.setText("重新检测")
+
+        self._thread.finished.connect(_done)
         self._thread.start()
 
     def _clear_info(self):

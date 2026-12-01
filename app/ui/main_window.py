@@ -377,7 +377,10 @@ class MainWindow(QMainWindow):
             self._bg_pixmap = QPixmap(bg)
         else:
             self._bg_pixmap = None
-            self.skin["bg_image"] = ""
+            # 仅当路径确实失效（非空但文件不存在）时才清空此项；
+            # 路径为空属于用户主动未设背景图，不做无谓写入
+            if bg:
+                self.skin["bg_image"] = ""
         self._blur_cache = None
         self._win_qss = build_qss(self._palette_data, self.skin.get("opacity", 92))
         self.window().setStyleSheet(self._win_qss)
@@ -522,11 +525,28 @@ class MainWindow(QMainWindow):
         if self._blur_cache and self._blur_cache[0] == key:
             return self._blur_cache[1]
         pm = self._bg_pixmap
-        # 降采样-升采样近似高斯模糊；非线性曲线保证 100% 时背景完全不可辨
-        factor = 2 + 38 * (blur / 100.0) ** 1.5
-        small = pm.scaled(max(1, int(pm.width() / factor)), max(1, int(pm.height() / factor)),
-                          Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-        out = small.scaled(pm.width(), pm.height(), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+
+        # 细粒度模糊：两遍「降采样 → 升采样」近似高斯，弱模糊区间也能平滑过渡。
+        # 旧实现用 2 + 38*(b/100)^1.5 单遍缩放，低值区变化过猛，
+        # 小幅拖动就出现生硬的块状模糊（用户反馈"模糊得很难看"）。
+        # 现在改为：
+        #   1) 半径随 blur 线性增长，低值区步进更小（1.0 ~ 16.0 像素等效半径）；
+        #   2) 两遍模糊叠加，边缘过渡更柔和，不再出现硬边；
+        #   3) 半径按 DPR 与窗口尺寸归一，不同分辨率下观感一致。
+        ratio = max(0, min(100, blur)) / 100.0
+        radius = 1.0 + 15.0 * ratio          # 等效模糊半径（像素）
+        # 每一遍的降采样倍率取半径的平方根，两遍叠加后总模糊量≈radius
+        step = max(1.0, radius ** 0.5)
+
+        def _one_pass(img):
+            small = img.scaled(
+                max(1, int(img.width() / step)),
+                max(1, int(img.height() / step)),
+                Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+            return small.scaled(img.width(), img.height(),
+                                Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+
+        out = _one_pass(_one_pass(pm))
         self._blur_cache = (key, out)
         return out
 

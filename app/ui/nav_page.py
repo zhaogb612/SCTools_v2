@@ -184,12 +184,15 @@ class NavPage(QWidget):
         self.cat_list.currentRowChanged.connect(self._on_category)
         body.addWidget(self.cat_list)
 
+        # 右侧网址区：套一层浅底容器，自定义背景图/半透明面板下文字依然清晰
         self._scroll = QScrollArea()
+        self._scroll.setObjectName("NavHost")
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QScrollArea.NoFrame)
         self._host = QWidget()
+        self._host.setObjectName("NavHostBody")
         self._host_lay = QVBoxLayout(self._host)
-        self._host_lay.setContentsMargins(0, 0, 12, 0)
+        self._host_lay.setContentsMargins(14, 12, 14, 12)
         self._host_lay.setSpacing(10)
         self._scroll.setWidget(self._host)
         body.addWidget(self._scroll, 1)

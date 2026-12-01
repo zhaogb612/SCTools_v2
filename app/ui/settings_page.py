@@ -11,7 +11,7 @@ import tempfile
 import time
 import zipfile
 
-from PySide6.QtCore import Qt, QUrl, QTimer, Signal
+from PySide6.QtCore import QSize, Qt, QUrl, QTimer, Signal
 from PySide6.QtGui import (QColor, QDesktopServices, QKeySequence, QLinearGradient,
                            QPainter, QPixmap)
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame,
@@ -1074,6 +1074,9 @@ class SettingsPage(QWidget):
         self.sl_splash.valueChanged.connect(self._on_splash_ratio)
         sp_row.addWidget(self.sl_splash)
         sp_row.addWidget(self.lbl_sp_ratio)
+        self.btn_sp_ratio_reset = self._reset_btn(
+            "恢复启动图尺寸的默认值", self._restore_splash_ratio)
+        sp_row.addWidget(self.btn_sp_ratio_reset)
         sp_row.addStretch()
         self.btn_sp_add = QPushButton("添加图片")
         self.btn_sp_add.setObjectName("Ghost")
@@ -1125,16 +1128,25 @@ class SettingsPage(QWidget):
         v2.addLayout(bg_row)
 
         blur_row = QHBoxLayout()
+        blur_row.setSpacing(8)
         l_blur = QLabel("背景模糊程度（需设置背景图）")
         l_blur.setObjectName("GroupTitle")
         blur_row.addWidget(l_blur)
         self.blur_label = QLabel("{}%".format(skin.get("blur", 30)))
         self.blur_label.setObjectName("Sub")
+        self.blur_label.setFixedWidth(38)
+        self.blur_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         blur_row.addStretch()
         blur_row.addWidget(self.blur_label)
+        # 每项设置自带独立的「恢复默认」按钮，只重置这一项，不动其它设置
+        self.btn_blur_reset = self._reset_btn(
+            "恢复背景模糊的默认值", self._restore_blur)
+        blur_row.addWidget(self.btn_blur_reset)
         v2.addLayout(blur_row)
         self.blur_slider = QSlider(Qt.Horizontal)
         self.blur_slider.setRange(0, 100)
+        self.blur_slider.setPageStep(5)
+        self.blur_slider.setSingleStep(1)
         self.blur_slider.setValue(int(skin.get("blur", 30)))
         self.blur_slider.valueChanged.connect(self._on_blur)
         v2.addWidget(self.blur_slider)
@@ -1150,27 +1162,24 @@ class SettingsPage(QWidget):
         l3.setObjectName("GroupTitle")
         v3.addWidget(l3)
         op_row = QHBoxLayout()
+        op_row.setSpacing(8)
         self.slider = QSlider(Qt.Horizontal)
-        self.slider.setRange(50, 100)
+        # 范围 0-100：滑条位置与显示百分比一一对应，避免"滑到 1/5 却显示 40%"
+        self.slider.setRange(0, 100)
+        self.slider.setPageStep(5)
+        self.slider.setSingleStep(1)
         self.slider.setValue(int(skin.get("opacity", 100)))
         self.slider.valueChanged.connect(self._on_opacity)
         self.op_label = QLabel("{}%".format(self.slider.value()))
         self.op_label.setObjectName("Sub")
+        self.op_label.setFixedWidth(38)
+        self.op_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         op_row.addWidget(self.slider, 1)
         op_row.addWidget(self.op_label)
+        self.btn_op_reset = self._reset_btn(
+            "恢复面板不透明度的默认值", self._restore_opacity)
+        op_row.addWidget(self.btn_op_reset)
         v3.addLayout(op_row)
-        restore_row = QHBoxLayout()
-        restore_row.addStretch()
-        self.btn_restore_appearance = QPushButton("恢复默认设置")
-        self.btn_restore_appearance.setObjectName("Ghost")
-        self.btn_restore_appearance.setCursor(Qt.PointingHandCursor)
-        self.btn_restore_appearance.setIcon(icons.icon(
-            "revert", self._win.palette_data().get("text", "#2A2F36")))
-        self.btn_restore_appearance.setToolTip(
-            "把背景图、背景模糊、面板不透明度与窗口效果恢复为默认值")
-        self.btn_restore_appearance.clicked.connect(self._restore_appearance)
-        restore_row.addWidget(self.btn_restore_appearance)
-        v3.addLayout(restore_row)
         root.addWidget(sec3)
 
         # 窗口毛玻璃（Mica/Acrylic）：Win11 22H2+ 的系统级背景，Win10 自动忽略
@@ -1393,6 +1402,50 @@ class SettingsPage(QWidget):
         self._win.skin["window_effect"] = mode
         self._win.apply_theme()
 
+    # -- 通用小控件 ---------------------------------------------------------
+    def _reset_btn(self, tooltip, slot):
+        """统一的「恢复默认」图标按钮：只占一个方形图标位，节约空间、排布整齐"""
+        b = QPushButton()
+        b.setObjectName("IconBtn")
+        b.setFixedSize(22, 22)
+        b.setCursor(Qt.PointingHandCursor)
+        b.setToolTip(tooltip)
+        b.setIcon(icons.icon("revert", self._win.palette_data().get("sub", "#6E757E")))
+        b.setIconSize(QSize(13, 13))
+        b.clicked.connect(slot)
+        return b
+
+    # -- 单项恢复默认 -------------------------------------------------------
+    def _restore_opacity(self):
+        """只把面板不透明度恢复为默认值，不动背景图/模糊/窗口效果"""
+        v = int(DEFAULT_SKIN.get("opacity", 100))
+        self.slider.blockSignals(True)
+        self.slider.setValue(v)
+        self.slider.blockSignals(False)
+        self.op_label.setText("{}%".format(v))
+        self._win.skin["opacity"] = v
+        self._win.apply_theme()
+
+    def _restore_blur(self):
+        """只把背景模糊恢复为默认值，不动背景图本身"""
+        v = int(DEFAULT_SKIN.get("blur", 30))
+        self.blur_slider.blockSignals(True)
+        self.blur_slider.setValue(v)
+        self.blur_slider.blockSignals(False)
+        self.blur_label.setText("{}%".format(v))
+        self._win.skin["blur"] = v
+        self._win.apply_theme()
+
+    def _restore_splash_ratio(self):
+        """只把启动图尺寸恢复为默认百分比"""
+        v = int(DEFAULT_SKIN.get("splash_ratio", 10))
+        self.sl_splash.blockSignals(True)
+        self.sl_splash.setValue(v)
+        self.sl_splash.blockSignals(False)
+        self.lbl_sp_ratio.setText("{}%".format(v))
+        self._win.skin["splash_ratio"] = v
+        self._win.apply_theme()
+
     def _sync_bg_widgets(self):
         """背景图相关控件联动：无背景图时仅「模糊」滑条置灰（模糊只对背景图有意义）；
         「面板不透明度」始终可调——它作用于整个窗口，与是否设置背景图无关"""
@@ -1404,31 +1457,6 @@ class SettingsPage(QWidget):
         self.slider.setEnabled(True)
         self.slider.setToolTip("")
         self.op_label.setEnabled(True)
-
-    def _restore_appearance(self):
-        """恢复外观默认：清除背景图，模糊/不透明度/窗口效果回默认值"""
-        if not AppMessageBox.question(
-                self, "恢复默认设置",
-                "将清除背景图并把背景模糊、面板不透明度、窗口效果恢复为默认值，确定继续？"):
-            return
-        skin = self._win.skin
-        skin["bg_image"] = ""
-        skin["blur"] = int(DEFAULT_SKIN.get("blur", 30))
-        skin["opacity"] = int(DEFAULT_SKIN.get("opacity", 100))
-        skin["window_effect"] = "none"
-        self.ed_bg.setText("")
-        self.blur_slider.blockSignals(True)
-        self.blur_slider.setValue(int(DEFAULT_SKIN.get("blur", 30)))
-        self.blur_slider.blockSignals(False)
-        self.blur_label.setText("{}%".format(self.blur_slider.value()))
-        self.slider.blockSignals(True)
-        self.slider.setValue(int(DEFAULT_SKIN.get("opacity", 100)))
-        self.slider.blockSignals(False)
-        self.op_label.setText("{}%".format(self.slider.value()))
-        (self.btn_we_none if skin.get("window_effect", "mica") == "none" else
-         self.btn_we_mica if skin.get("window_effect", "mica") == "mica" else self.btn_we_acrylic).setChecked(True)
-        self._sync_bg_widgets()
-        self._win.apply_theme()
 
     def _on_splash_ratio(self, v):
         """启动图尺寸滑条：百分比写入配置并刷新显示"""

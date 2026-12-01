@@ -205,9 +205,9 @@ QListWidget#NavList::item {{
 QListWidget#NavList::item:hover {{ background: {sidebar_hover}; color: {sidebar_text}; }}
 QListWidget#NavList::item:selected {{ background: {sidebar_selected_bg}; color: {sidebar_selected_text}; font-weight: bold; }}
 
-/* 网站导航页左侧分类列表：无框纯文字导航；行间细分割线，选中项左侧强调竖条 */
+/* 网站导航页左侧分类列表：浅底卡片，保证在自定义背景图/半透明面板上文字依然清晰 */
 QListWidget#CatList {{
-    background: transparent; border: none; outline: none;
+    background: {card}; border: 1px solid {border}; outline: none;
     font-size: 13px; padding: 2px 8px 2px 0;
 }}
 QListWidget#CatList::item {{
@@ -244,8 +244,17 @@ QPushButton#CollapseBtn {{
 }}
 QPushButton#CollapseBtn:hover {{ background: {sidebar_hover}; }}
 
+/* 小方形图标按钮（单项恢复默认等）：无边框，仅悬停高亮 */
+QPushButton#IconBtn {{
+    background: transparent; border: none; border-radius: 0;
+}}
+QPushButton#IconBtn:hover {{ background: {sidebar_hover}; }}
+
 QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
+
+/* 网站导航页右侧网址区：给一层浅底，避免自定义背景图把卡片文字冲糊 */
+QScrollArea#NavHost {{ background: {card}; border: 1px solid {border}; }}
 QScrollBar:vertical {{ background: transparent; width: 8px; margin: 0; }}
 QScrollBar::handle:vertical {{ background: {border}; min-height: 30px; }}
 QScrollBar::handle:vertical:hover {{ background: {sub}; }}
@@ -360,7 +369,7 @@ QFrame#AboutSep {{ background: {border}; }}
         sidebar=s(p["sidebar"]), sidebar_text=p["sidebar_text"], sidebar_sub=p["sidebar_sub"],
         sidebar_hover=p["sidebar_hover"], sidebar_selected_bg=s(p["sidebar_selected_bg"]),
         sidebar_selected_text=p["sidebar_selected_text"],
-        panel2=s(p["panel2"]), card=s(p["panel"]),
+        panel2=s(p["panel2"]), card=p["panel"],
         text=p["text"], sub=p["sub"], accent=p["accent"], accent_hover=p["accent_hover"],
         border=p["border"], hover=s(p["hover"]), selected=s(p["selected"]),
     )
