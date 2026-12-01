@@ -29,6 +29,8 @@ from app.ui import icons
 
 _HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
+OPACITY_MIN = 20   # 面板不透明度下限（%）：再低会让界面几乎不可见
+
 
 class ElidedLabel(QLabel):
     """单行省略标签：文本过长时用 … 截断，并且不会撑宽父容器。
@@ -1164,8 +1166,8 @@ class SettingsPage(QWidget):
         op_row = QHBoxLayout()
         op_row.setSpacing(8)
         self.slider = QSlider(Qt.Horizontal)
-        # 范围 0-100：滑条位置与显示百分比一一对应，避免"滑到 1/5 却显示 40%"
-        self.slider.setRange(0, 100)
+        # 范围 20-100：位置与显示百分比一一对应；下限 20% 避免拖到全透明看不见界面
+        self.slider.setRange(OPACITY_MIN, 100)
         self.slider.setPageStep(5)
         self.slider.setSingleStep(1)
         self.slider.setValue(int(skin.get("opacity", 100)))

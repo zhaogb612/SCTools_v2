@@ -168,7 +168,8 @@ def palette(scheme, mode="day", custom=None):
 def build_qss(p, alpha=100):
     """alpha 为面板不透明度（%），始终作用于标题栏/侧边栏/搜索框/卡片等全部面板；
     独立弹窗（QDialog）保持不透明，避免透明叠加变暗"""
-    a = max(1, min(100, int(alpha)))
+    # 下限与设置页滑条保持一致的 20%：低于此值界面几乎不可见
+    a = max(20, min(100, int(alpha)))
 
     def s(color):
         return _rgba(color, int(255 * a / 100))
